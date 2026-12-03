@@ -1,0 +1,51 @@
+[
+ {
+  "i": 16,
+  "name": "OnFM 最舒服歌曲",
+  "url": "https://cn.onfm.org/audio/stream",
+  "why": "URLError",
+  "code": 0
+ },
+ {
+  "i": 42,
+  "name": "国乐悠扬",
+  "url": "http://stream3.hndt.com/now/8bplFuwp/playlist.m3u8",
+  "why": "http404",
+  "code": 404
+ },
+ {
+  "i": 96,
+  "name": "1058飞扬调频汽车音乐广播",
+  "url": "http://jwcdnqx.hebyun.com.cn/live/fytp1058/1500k/tzwj_video.m3u8",
+  "why": "http567",
+  "code": 567
+ },
+ {
+  "i": 105,
+  "name": "Hotse Music Radio",
+  "url": "http://live.hznet.tv:1935/live/live918/32K/tzwj_video.m3u8",
+  "why": "http502",
+  "code": 502
+ },
+ {
+  "i": 106,
+  "name": "菏泽音乐广播",
+  "url": "http://live.hznet.tv:1935/live/live918/32k/tzwj_video.m3u8",
+  "why": "http502",
+  "code": 502
+ },
+ {
+  "i": 245,
+  "name": "平定综合广播 经典流行FM101.1",
+  "url": "https://lhttp-hw.qtfm.cn/live/5022407/64k.mp3",
+  "why": "http404",
+  "code": 404
+ },
+ {
+  "i": 246,
+  "name": "安阳音乐生活广播",
+  "url": "https://lhttp-hw.qtfm.cn/live/2123/64k.mp3",
+  "why": "http404",
+  "code": 404
+ }
+]

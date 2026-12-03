@@ -14,6 +14,7 @@
 
   const state = {
     tab: 'stations',
+    group: 'music',
     customs: [],
     favorites: [],
     settings: { theme: 'dark' },
@@ -115,7 +116,7 @@
     return 'direct';
   }
 
-  function makeStation(name, url, custom) {
+  function makeStation(name, url, custom, group) {
     const clean = String(url).trim();
     return {
       uuid: (custom ? 'c:' : 'b:') + clean,
@@ -124,16 +125,17 @@
       kind: detectKind(clean),
       hls: detectKind(clean) === 'hls' ? 1 : 0,
       custom: !!custom,
+      group: group || 'music',
       favicon: '', tags: [], codec: '', homepage: '', bitrate: 0, votes: 0
     };
   }
 
   const BUILTIN = (window.AIHUA_STATIONS || []).map(function (item) {
-    return makeStation(item.name, item.url, false);
+    return makeStation(item.name, item.url, false, item.group);
   });
 
   function allStations() {
-    return BUILTIN.concat(state.customs);
+    return BUILTIN.filter(function (s) { return s.group === state.group; }).concat(state.customs);
   }
 
   function subOf(s) {
@@ -200,6 +202,7 @@
     const list = q
       ? allStations().filter(function (s) { return s.name.toLowerCase().indexOf(q) >= 0; })
       : allStations();
+    $('#station-title').textContent = state.group === 'national' ? '国家台' : '音乐台';
     $('#station-count').textContent = list.length + ' 个电台';
     renderList($('#station-list'), list, 'stations', '没有找到电台', '换个关键词试试');
   }
@@ -595,6 +598,19 @@
       if (btn) switchTab(btn.dataset.tab);
     });
     $('#btn-settings').addEventListener('click', function () { switchTab('settings'); });
+
+    $('#group-tabs').addEventListener('click', function (e) {
+      const btn = e.target.closest('.group-tab');
+      if (!btn) return;
+      $$('#group-tabs .group-tab').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+      state.group = btn.dataset.group;
+      state.query = '';
+      const search = $('#station-search');
+      search.value = '';
+      $('#btn-search-clear').hidden = true;
+      $('#main-scroll').scrollTop = 0;
+      renderStations();
+    });
 
     const search = $('#station-search');
     search.addEventListener('input', function () {
