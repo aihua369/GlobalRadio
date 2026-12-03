@@ -64,9 +64,12 @@
 
       <div class="section-head">
         <h2>按地区探索</h2>
-        <span class="section-note">选择一个国家</span>
+        <span class="section-note">国内按省份 · 国外精选</span>
       </div>
       <div class="chip-scroll" id="country-chips"></div>
+      <div class="province-chips-wrap" id="province-chips-wrap" hidden>
+        <div class="chip-scroll" id="province-chips"></div>
+      </div>
 
       <div class="section-head">
         <h2>按风格探索</h2>
@@ -156,7 +159,11 @@
           <button class="solid-btn" id="btn-custom-add" type="button">
             <svg><use href="#i-check"/></svg> 添加直播源
           </button>
-          <p class="setting-hint">支持全部常见格式：<b>播放列表</b> .m3u8 / .m3u / .pls / .asx / .mpd；<b>音频流</b> .mp3 / .aac / .m4a / .ogg / .flac / .ts；以及<b>无后缀</b>的 Icecast / Shoutcast 地址（如 http://host:8000/live）。播放列表会自动解析出真实流地址。添加后出现在「收藏」里，仅保存在本机。</p>
+          <button class="ghost-btn import-btn" id="btn-import-file" type="button">
+            <svg><use href="#i-down"/></svg> 从 TXT 文件导入订阅源
+          </button>
+          <input type="file" id="custom-file" accept=".txt,.m3u,.pls,text/plain" hidden>
+          <p class="setting-hint">支持全部常见格式：<b>播放列表</b> .m3u8 / .m3u / .pls / .asx / .mpd；<b>音频流</b> .mp3 / .aac / .m4a / .ogg / .flac / .ts；以及<b>无后缀</b>的 Icecast / Shoutcast 地址（如 http://host:8000/live）。播放列表会自动解析出真实流地址。<br>导入 TXT：每行一个地址，可用「名称,地址」格式，也支持 #EXTINF 的 m3u 列表。添加后出现在「收藏」里，仅保存在本机。</p>
         </div>
         <div id="custom-list" class="custom-list"></div>
       </div>

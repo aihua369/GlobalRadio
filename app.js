@@ -18,42 +18,61 @@
   const AUDIO_EXT = /\.(mp3|aac|m4a|m4b|ogg|oga|opus|flac|wav|wma|ts|mp2|mpga|aiff?)(?:[?#]|$)/i;
   const PLAYLIST_EXT = /\.(m3u8|m3u|pls|asx|wax|wvx|mpd|xml)(?:[?#]|$)/i;
 
+  // Three top-level regions only: global hits, all of China (with province
+  // sub-filters), and a compact "rest of world" curated list.
   const COUNTRIES = [
-    { code: '', label: '全球', flag: '🌐' },
+    { code: '', label: '全球热门', flag: '🔥' },
     { code: 'CN', label: '中国', flag: '🇨🇳' },
-    { code: 'JP', label: '日本', flag: '🇯🇵' },
-    { code: 'KR', label: '韩国', flag: '🇰🇷' },
-    { code: 'US', label: '美国', flag: '🇺🇸' },
-    { code: 'GB', label: '英国', flag: '🇬🇧' },
-    { code: 'DE', label: '德国', flag: '🇩🇪' },
-    { code: 'FR', label: '法国', flag: '🇫🇷' },
-    { code: 'IT', label: '意大利', flag: '🇮🇹' },
-    { code: 'ES', label: '西班牙', flag: '🇪🇸' },
-    { code: 'NL', label: '荷兰', flag: '🇳🇱' },
-    { code: 'SE', label: '瑞典', flag: '🇸🇪' },
-    { code: 'NO', label: '挪威', flag: '🇳🇴' },
-    { code: 'CH', label: '瑞士', flag: '🇨🇭' },
-    { code: 'AT', label: '奥地利', flag: '🇦🇹' },
-    { code: 'PL', label: '波兰', flag: '🇵🇱' },
-    { code: 'CA', label: '加拿大', flag: '🇨🇦' },
-    { code: 'AU', label: '澳大利亚', flag: '🇦🇺' },
-    { code: 'BR', label: '巴西', flag: '🇧🇷' },
-    { code: 'AR', label: '阿根廷', flag: '🇦🇷' },
-    { code: 'MX', label: '墨西哥', flag: '🇲🇽' },
-    { code: 'IN', label: '印度', flag: '🇮🇳' },
-    { code: 'RU', label: '俄罗斯', flag: '🇷🇺' },
-    { code: 'TR', label: '土耳其', flag: '🇹🇷' },
-    { code: 'ZA', label: '南非', flag: '🇿🇦' },
-    { code: 'SG', label: '新加坡', flag: '🇸🇬' },
-    { code: 'TH', label: '泰国', flag: '🇹🇭' },
-    { code: 'ID', label: '印尼', flag: '🇮🇩' },
-    { code: 'NZ', label: '新西兰', flag: '🇳🇿' },
-    { code: 'IE', label: '爱尔兰', flag: '🇮🇪' },
-    { code: 'DK', label: '丹麦', flag: '🇩🇰' },
-    { code: 'FI', label: '芬兰', flag: '🇫🇮' },
-    { code: 'PT', label: '葡萄牙', flag: '🇵🇹' },
-    { code: 'BE', label: '比利时', flag: '🇧🇪' }
+    { code: 'WORLD', label: '国外', flag: '🌍' }
   ];
+
+  // Radio Browser stores Chinese province names in inconsistent forms
+  // (Wade-Giles romanisation + modern pinyin + Chinese). Normalise them all
+  // to a single standard label so they can be grouped into province chips.
+  const PROVINCE_ALIAS = {
+    'beijing': '北京', 'peking': '北京', '北京': '北京',
+    'tianjin': '天津', 'tientsin': '天津', '天津': '天津',
+    'hebei': '河北', 'hopei': '河北', '河北': '河北',
+    'shanxi': '山西', 'shansi': '山西', '山西': '山西',
+    'shaanxi': '陕西', 'shensi': '陕西', '陕西': '陕西',
+    'inner mongolia': '内蒙古', 'innermongolia': '内蒙古', '内蒙古': '内蒙古',
+    'liaoning': '辽宁', '辽宁': '辽宁', 'dalian': '辽宁', '大连': '辽宁',
+    'jilin': '吉林', 'kirin': '吉林', '吉林': '吉林',
+    'heilongjiang': '黑龙江', 'heilungkiang': '黑龙江', 'amur river': '黑龙江', '黑龙江': '黑龙江',
+    'shanghai': '上海', '上海': '上海',
+    'jiangsu': '江苏', 'kiangsu': '江苏', 'kiangsu': '江苏', '江苏': '江苏',
+    'zhejiang': '浙江', 'chekiang': '浙江', '浙江': '浙江',
+    'anhui': '安徽', 'anhwei': '安徽', '安徽': '安徽',
+    'fujian': '福建', 'fukien': '福建', '福建': '福建',
+    'jiangxi': '江西', 'kiangsi': '江西', '江西': '江西',
+    'shandong': '山东', 'shantung': '山东', '山东': '山东',
+    'henan': '河南', 'honan': '河南', '河南': '河南',
+    'hubei': '湖北', 'hupei': '湖北', '湖北': '湖北',
+    'hunan': '湖南', '湖南': '湖南', 'hun': '湖南',
+    'guangdong': '广东', 'kwangtung': '广东', '广东': '广东', 'guangzhou': '广东', 'cantoon': '广东',
+    'guangxi': '广西', 'kwangsi': '广西', '广西': '广西',
+    'hainan': '海南', '海南': '海南',
+    'chongqing': '重庆', 'chungking': '重庆', '重庆': '重庆',
+    'sichuan': '四川', 'szechuan': '四川', '四川': '四川',
+    'guizhou': '贵州', 'kweichow': '贵州', '贵州': '贵州',
+    'yunnan': '云南', '云南': '云南',
+    'tibet': '西藏', '西藏': '西藏', 'xizang': '西藏',
+    'gansu': '甘肃', 'kansu': '甘肃', '甘肃': '甘肃',
+    'qinghai': '青海', 'tsinghai': '青海', '青海': '青海',
+    'ningxia': '宁夏', 'ningsia': '宁夏', '宁夏': '宁夏',
+    'xinjiang': '新疆', 'sinkiang': '新疆', '新疆': '新疆',
+    'hong kong': '香港', 'hongkong': '香港', '香港': '香港',
+    'macau': '澳门', 'macao': '澳门', '澳门': '澳门',
+    'taiwan': '台湾', '台湾': '台湾'
+  };
+
+  function provinceOf(state) {
+    const key = String(state || '').trim().toLowerCase();
+    return PROVINCE_ALIAS[key] || '';
+  }
+
+  // Mainland China + HK / Macao / Taiwan all belong to the "中国" region.
+  const CN_CODES = { CN: 1, HK: 1, MO: 1, TW: 1 };
 
   const TAGS = [
     ['jazz', '爵士'], ['rock', '摇滚'], ['pop', '流行'], ['classical', '古典'],
@@ -74,7 +93,10 @@
   const state = {
     tab: 'discover',
     activeHost: API_HOSTS[0],
-    discover: { country: '', tag: '', offset: 0, stations: [], loading: false, controller: null },
+    discover: { country: '', tag: '', province: '', offset: 0, stations: [], loading: false, controller: null },
+    cnPool: null,        // cached mainland/HK/MO/TW stations for province filtering
+    cnPoolLoading: false,
+    worldPool: null,     // cached curated overseas list
     search: { mode: 'name', stations: [], loading: false, controller: null, timer: null },
     favorites: [],
     customs: [],
@@ -335,15 +357,107 @@
   function updateDiscoverTitle() {
     const d = state.discover;
     let title = '全球热门电台';
-    if (d.country) {
+    if (d.country === 'CN') {
+      title = d.province ? (d.province + '电台') : '中国电台';
+    } else if (d.country === 'WORLD') {
+      title = '国外精选电台';
+    } else if (d.country) {
       const c = COUNTRIES.find(function (x) { return x.code === d.country; });
       title = (c ? c.label : d.country) + '热门电台';
     }
-    if (d.tag) {
+    if (!d.country && d.tag) {
       const t = TAGS.find(function (x) { return x[0] === d.tag; });
       title = (t ? t[1] : d.tag) + '电台';
     }
     $('#discover-title').textContent = title;
+  }
+
+  // Load every mainland/HK/Macao/Taiwan station into a local pool once, then
+  // let province chips filter it instantly without further network calls.
+  async function loadChinaPool(signal) {
+    if (state.cnPool) return state.cnPool;
+    state.cnPoolLoading = true;
+    const el = $('#discover-list');
+    el.innerHTML = skeletonHtml();
+    try {
+      const codes = ['CN', 'HK', 'MO', 'TW'];
+      const batches = await Promise.all(codes.map(function (code) {
+        return searchStations({ countrycode: code, order: 'votes', reverse: 'true', limit: 250 }, signal)
+          .catch(function () { return []; });
+      }));
+      const seen = {};
+      const pool = [];
+      batches.forEach(function (batch) {
+        batch.map(normalize).filter(isValid).forEach(function (s) {
+          if (!s.uuid && s.url) s.uuid = 'url:' + s.url;
+          const key = s.uuid || s.url;
+          if (!key || seen[key]) return;
+          seen[key] = 1;
+          pool.push(s);
+        });
+      });
+      pool.sort(function (a, b) { return b.votes - a.votes; });
+      state.cnPool = pool;
+      renderProvinceChips();
+      return pool;
+    } finally {
+      state.cnPoolLoading = false;
+    }
+  }
+
+  // Curated overseas list: ALL Chinese-language stations outside China,
+  // plus at most 10 of the most-voted English stations. Merged and deduped.
+  async function loadWorldPool(signal) {
+    if (state.worldPool) return state.worldPool;
+    const el = $('#discover-list');
+    el.innerHTML = skeletonHtml();
+    const [zhRaw, enRaw] = await Promise.all([
+      searchStations({ language: 'chinese', order: 'votes', reverse: 'true', limit: 200 }, signal)
+        .catch(function () { return []; }),
+      searchStations({ language: 'english', order: 'votes', reverse: 'true', limit: 10 }, signal)
+        .catch(function () { return []; })
+    ]);
+    const seen = {};
+    const pool = [];
+    const add = function (s) {
+      if (!key(s)) return;
+      if (seen[s.uuid || s.url]) return;
+      seen[s.uuid || s.url] = 1;
+      s.overseas = true;
+      pool.push(s);
+    };
+    const key = function (s) { return s.uuid || s.url; };
+    // Chinese stations: keep all that are outside the China region.
+    zhRaw.map(normalize).filter(isValid).forEach(function (s) {
+      if (!CN_CODES[s.countrycode]) add(s);
+    });
+    // English stations: only the most popular 10.
+    enRaw.map(normalize).filter(isValid).slice(0, 10).forEach(add);
+    pool.sort(function (a, b) { return b.votes - a.votes; });
+    state.worldPool = pool;
+    return pool;
+  }
+
+  function renderProvinceChips() {
+    const wrap = $('#province-chips-wrap');
+    if (!wrap) return;
+    if (state.discover.country !== 'CN' || !state.cnPool) { wrap.hidden = true; return; }
+    const counts = {};
+    state.cnPool.forEach(function (s) {
+      const p = provinceOf(s.state);
+      if (p) counts[p] = (counts[p] || 0) + 1;
+    });
+    const provinces = Object.keys(counts).sort(function (a, b) {
+      return counts[b] - counts[a] || a.localeCompare(b, 'zh');
+    });
+    wrap.hidden = false;
+    $('#province-chips').innerHTML =
+      '<button class="chip' + (state.discover.province ? '' : ' is-selected') +
+      '" data-province="" type="button">全部省份</button>' +
+      provinces.map(function (p) {
+        return '<button class="chip' + (state.discover.province === p ? ' is-selected' : '') +
+          '" data-province="' + esc(p) + '" type="button">' + esc(p) + '</button>';
+      }).join('');
   }
 
   async function loadDiscover(reset, forcedOffset) {
@@ -357,23 +471,37 @@
     d.loading = true;
     updateDiscoverTitle();
 
-    const extra = {
-      order: d.country || d.tag ? 'votes' : 'clickcount',
-      reverse: 'true',
-      limit: 40,
-      offset: d.offset
-    };
-    if (d.country) extra.countrycode = d.country;
-    if (d.tag) extra.tag = d.tag;
+    const moreBtn = $('#btn-load-more');
+    moreBtn.hidden = true;
 
     try {
-      const raw = await searchStations(extra, ctrl.signal);
-      if (ctrl.signal.aborted) return;
-      const list = raw.map(normalize).filter(isValid);
-      d.stations = reset ? list : d.stations.concat(list);
-      d.offset += raw.length;
+      if (d.country === 'CN') {
+        // China: load all domestic stations once, filter locally by province.
+        const pool = await loadChinaPool(ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        d.stations = d.province
+          ? pool.filter(function (s) { return provinceOf(s.state) === d.province; })
+          : pool;
+      } else if (d.country === 'WORLD') {
+        // Overseas: curated compact list.
+        const pool = await loadWorldPool(ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        d.stations = pool;
+      } else {
+        // Global: paged by click count.
+        const extra = {
+          order: d.tag ? 'votes' : 'clickcount',
+          reverse: 'true', limit: 40, offset: d.offset
+        };
+        if (d.tag) extra.tag = d.tag;
+        const raw = await searchStations(extra, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        const list = raw.map(normalize).filter(isValid);
+        d.stations = reset ? list : d.stations.concat(list);
+        d.offset += raw.length;
+        moreBtn.hidden = raw.length < 40 || d.stations.length >= 200;
+      }
       renderStationList(el, d.stations, 'discover');
-      $('#btn-load-more').hidden = raw.length < 40 || d.stations.length >= 200;
     } catch (e) {
       if (ctrl.signal.aborted) return;
       renderError(el, e, function () { loadDiscover(true); });
@@ -541,6 +669,72 @@
     renderCustoms();
     refreshLists();
     toast('已删除该直播源');
+  }
+
+  function hostOf(url) {
+    try {
+      const h = new URL(url).hostname.replace(/^www\./, '');
+      return h.slice(0, 40) || '导入电台';
+    } catch (e) { return '导入电台'; }
+  }
+
+  // Parse a plain-text subscription file. Each non-empty line is one entry:
+  //   URL | 名称,URL | 名称;URL | 名称|URL | 名称 URL
+  //   #EXTINF:-1,名称  followed by a URL line (standard M3U)
+  // Lines starting with # (other than #EXTINF) are comments.
+  function parseSubscriptionText(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    const out = [];
+    let pendingName = '';
+    const commit = function (name, url) {
+      url = String(url || '').trim();
+      if (!customValid(url)) return;
+      out.push({ name: String(name || '').trim() || hostOf(url), url: url });
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      if (/^#EXTINF:/i.test(line)) {
+        pendingName = line.replace(/^#EXTINF:[^,]*,?/i, '').trim();
+        continue;
+      }
+      if (line.charAt(0) === '#') continue;
+      let m = line.match(/^(.+?)\s*[,;|]\s*(https?:\/\/\S+)$/i);
+      if (m) { commit(m[1], m[2]); pendingName = ''; continue; }
+      m = line.match(/^(.+?)\s+(https?:\/\/\S+)$/i);
+      if (m) { commit(m[1], m[2]); pendingName = ''; continue; }
+      if (/^https?:\/\//i.test(line)) { commit(pendingName || '', line); pendingName = ''; continue; }
+      pendingName = '';
+    }
+    return out;
+  }
+
+  async function importSubscriptions(file) {
+    if (!file) return;
+    let text;
+    try { text = await file.text(); }
+    catch (e) { toast('读取文件失败，请重试'); return; }
+    const entries = parseSubscriptionText(text);
+    if (!entries.length) { toast('文件里没有找到有效的直播地址'); return; }
+    let added = 0, skipped = 0;
+    const existing = {};
+    state.customs.forEach(function (c) { existing[c.url] = true; });
+    entries.forEach(function (entry) {
+      if (existing[entry.url]) { skipped++; return; }
+      existing[entry.url] = true;
+      const s = makeCustom(entry.name, entry.url);
+      state.customs.unshift(s);
+      state.favorites.unshift(s);
+      added++;
+    });
+    if (added) {
+      save('gr_customs', state.customs);
+      save('gr_favorites', state.favorites);
+      renderCustoms();
+      refreshLists();
+      haptic();
+    }
+    toast('导入完成：新增 ' + added + ' 个' + (skipped ? '，跳过重复 ' + skipped + ' 个' : ''));
   }
 
   function renderCustoms() {
@@ -851,8 +1045,19 @@
       $$('#country-chips .chip').forEach(function (c) { c.classList.remove('is-selected'); });
       chip.classList.add('is-selected');
       state.discover.country = chip.dataset.code;
+      state.discover.province = '';
       $$('#tag-chips .chip').forEach(function (c) { c.classList.remove('is-selected'); });
       state.discover.tag = '';
+      renderProvinceChips();
+      loadDiscover(true);
+    });
+
+    $('#province-chips').addEventListener('click', function (e) {
+      const chip = e.target.closest('[data-province]');
+      if (!chip) return;
+      $$('#province-chips .chip').forEach(function (c) { c.classList.remove('is-selected'); });
+      chip.classList.add('is-selected');
+      state.discover.province = chip.dataset.province;
       loadDiscover(true);
     });
 
@@ -866,10 +1071,16 @@
       $$('#country-chips .chip').forEach(function (c) { c.classList.remove('is-selected'); });
       if (!state.discover.tag) $('#country-chips .chip').classList.add('is-selected');
       state.discover.country = '';
+      state.discover.province = '';
+      renderProvinceChips();
       loadDiscover(true);
     });
 
     $('#btn-refresh').addEventListener('click', function () {
+      if (state.discover.country === 'CN' || state.discover.country === 'WORLD') {
+        toast('按地区浏览的电台列表不随机刷新');
+        return;
+      }
       loadDiscover(true, Math.floor(Math.random() * 8) * 40);
       toast('换了一批电台');
     });
@@ -991,6 +1202,15 @@
     });
     // Custom live streams
     $('#btn-custom-add').addEventListener('click', addCustom);
+    const fileInput = $('#custom-file');
+    if (fileInput) {
+      $('#btn-import-file').addEventListener('click', function () { fileInput.click(); });
+      fileInput.addEventListener('change', function () {
+        const f = fileInput.files && fileInput.files[0];
+        if (f) importSubscriptions(f);
+        fileInput.value = '';
+      });
+    }
     $('#custom-url').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); addCustom(); }
     });

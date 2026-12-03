@@ -260,6 +260,13 @@ svg.is-solid { fill: currentColor; stroke-width: 1; }
   box-shadow: 0 5px 16px rgba(255, 122, 69, 0.28);
 }
 .filter-chips { margin-top: 12px; padding-bottom: 4px; }
+.province-chips-wrap {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+}
+.province-chips-wrap .chip-scroll { padding-bottom: 2px; }
 
 /* ── Station cards ──────────────────────────────────────── */
 .station-list { display: flex; flex-direction: column; gap: 9px; }
@@ -786,6 +793,7 @@ svg.is-solid { fill: currentColor; stroke-width: 1; }
   text-decoration: none;
 }
 .ghost-btn svg { width: 14px; height: 14px; }
+.import-btn { width: 100%; justify-content: center; margin-top: 8px; }
 
 /* ── Toast ──────────────────────────────────────────────── */
 .toast {
