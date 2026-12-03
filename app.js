@@ -10,6 +10,13 @@
     'https://all.api.radio-browser.info'
   ];
   const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+  const DASH_CDN = 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';
+
+  // Known audio / stream file extensions. Anything else (in particular a
+  // bare http://host:8000/live path) is treated as a direct stream and left
+  // to the browser's <audio> element + HTTP Content-Type detection.
+  const AUDIO_EXT = /\.(mp3|aac|m4a|m4b|ogg|oga|opus|flac|wav|wma|ts|mp2|mpga|aiff?)(?:[?#]|$)/i;
+  const PLAYLIST_EXT = /\.(m3u8|m3u|pls|asx|wax|wvx|mpd|xml)(?:[?#]|$)/i;
 
   const COUNTRIES = [
     { code: '', label: '全球', flag: '🌐' },
@@ -77,6 +84,7 @@
     queueIndex: -1,
     isPlaying: false,
     hls: null,
+    dash: null,
     sleepTimer: null,
     sleepTick: null,
     sleepEnd: 0,
@@ -433,19 +441,74 @@
 
   /* ── Custom live streams ─────────────────────────────── */
 
+  // Determine how a stream URL must be handled:
+  //   hls      -> .m3u8, handled by hls.js / native HLS
+  //   dash     -> .mpd, handled by dash.js
+  //   playlist -> .m3u / .pls / .asx, fetch + parse to a real stream URL
+  //   direct   -> audio files and extension-less Icecast/Shoutcast streams
+  function detectKind(url) {
+    const u = String(url || '').split(/[?#]/)[0];
+    if (/\.m3u8$/i.test(u)) return 'hls';
+    if (/\.mpd$/i.test(u)) return 'dash';
+    if (/\.(m3u|pls|asx|wax|wvx)$/i.test(u)) return 'playlist';
+    return 'direct';
+  }
+
+  const KIND_LABEL = {
+    hls: 'HLS .m3u8', dash: 'DASH .mpd', playlist: '播放列表', direct: '音频流'
+  };
+
   function makeCustom(name, url) {
+    const clean = String(url).trim();
+    const kind = detectKind(clean);
     return {
-      uuid: 'custom:' + url,
+      uuid: 'custom:' + clean,
       name: String(name).trim().slice(0, 60),
-      url: String(url).trim(),
+      url: clean,
+      kind: kind,
+      hls: kind === 'hls' ? 1 : 0,
       favicon: '', country: '', countrycode: '', state: '', language: '',
-      tags: ['我的直播源'], codec: '', bitrate: 0, hls: /\.m3u8(\?|$)/i.test(url) ? 1 : 0,
+      tags: ['我的直播源'], codec: '', bitrate: 0,
       votes: 0, homepage: '', custom: true
     };
   }
 
   function customValid(url) {
     return /^(https?:\/\/)/i.test(url) && !/[\s<>"']/.test(url);
+  }
+
+  // Fetch a plain-text playlist and pull out the first stream URL inside it.
+  // m3u: first non-comment line. pls: first File1= entry. asx: <location> url.
+  // Relative URLs are resolved against the playlist's own URL.
+  async function resolvePlaylist(playlistUrl, streamUrl) {
+    let resp;
+    try {
+      resp = await fetch(playlistUrl, { cache: 'no-store' });
+    } catch (e) {
+      throw new Error('无法读取播放列表（可能是网络或跨域限制）');
+    }
+    if (!resp.ok) throw new Error('播放列表读取失败（HTTP ' + resp.status + '）');
+    const text = await resp.text();
+    let found = '';
+    if (/\.pls(\?|$)/i.test(playlistUrl) || /^\[playlist\]/im.test(text)) {
+      const m = text.match(/^\s*File\s*\d*\s*=\s*(.+)$/im);
+      if (m) found = m[1].trim();
+    } else if (/\.(asx|wax|wvx)(\?|$)/i.test(playlistUrl) || /<asx/i.test(text)) {
+      const m = text.match(/<location>\s*([^<\s]+)\s*<\/location>/i) ||
+                text.match(/<ref[^>]*\bhref\s*=\s*["']([^"']+)["']/i);
+      if (m) found = m[1].trim();
+    } else {
+      // m3u / m3u8: first non-empty, non-comment line
+      const lines = text.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line && line.charAt(0) !== '#') { found = line; break; }
+      }
+    }
+    if (!found) throw new Error('播放列表里没有可用的流地址');
+    // Resolve relative entries against the playlist URL.
+    try { found = new URL(found, playlistUrl).href; } catch (e) { /* keep as-is */ }
+    return found || streamUrl;
   }
 
   function addCustom() {
@@ -488,8 +551,10 @@
       return;
     }
     el.innerHTML = state.customs.map(function (c) {
+      const kind = c.kind || detectKind(c.url);
       return '<div class="custom-item">' +
-        '<div class="custom-info"><strong>' + esc(c.name) + '</strong><small>' + esc(c.url) + '</small></div>' +
+        '<div class="custom-info"><strong>' + esc(c.name) +
+          ' <span class="kind-tag">' + esc(KIND_LABEL[kind] || '音频流') + '</span></strong><small>' + esc(c.url) + '</small></div>' +
         '<button class="icon-btn" data-remove="' + esc(c.uuid) + '" type="button" aria-label="删除">' +
           '<svg><use href="#i-x"/></svg></button>' +
       '</div>';
@@ -516,6 +581,10 @@
       try { state.hls.destroy(); } catch (e) { /* ignore */ }
       state.hls = null;
     }
+    if (state.dash) {
+      try { state.dash.reset(); } catch (e) { /* ignore */ }
+      state.dash = null;
+    }
   }
 
   async function attachHls(url, audio) {
@@ -532,6 +601,18 @@
         if (data && data.fatal) setBuffer('该直播流暂时无法播放，换一台试试', true);
       });
     } else {
+      audio.src = url;
+    }
+  }
+
+  async function attachDash(url, audio) {
+    if (!window.dashjs) await loadScript(DASH_CDN);
+    if (window.dashjs && window.dashjs.MediaPlayer) {
+      state.dash = window.dashjs.MediaPlayer().create();
+      state.dash.updateSettings({ streaming: { abr: { autoSwitchBitrate: { audio: false } } } });
+      state.dash.initialize(audio, url, false);
+    } else {
+      // Very old browsers / blocked CDN: let the element try the URL directly.
       audio.src = url;
     }
   }
@@ -618,12 +699,23 @@
     setBuffer('正在连接直播流…');
 
     try {
-      if (isHlsStream(s)) await attachHls(s.url, audio);
-      else audio.src = s.url;
+      let kind = s.kind || detectKind(s.url);
+      let streamUrl = s.url;
+      // Playlist files (.m3u/.pls/.asx) point at the real audio stream; fetch
+      // and unwrap them first. The URL inside may itself be HLS (.m3u8).
+      if (kind === 'playlist') {
+        setBuffer('正在解析播放列表…');
+        streamUrl = await resolvePlaylist(s.url, s.url);
+        kind = detectKind(streamUrl);
+      }
+      if (kind === 'hls') await attachHls(streamUrl, audio);
+      else if (kind === 'dash') await attachDash(streamUrl, audio);
+      else audio.src = streamUrl;
       audio.volume = state.volume / 100;
       await audio.play();
     } catch (e) {
-      setBuffer('无法播放：流地址失效或被浏览器拦截', true);
+      const msg = (e && e.message) ? e.message : '';
+      setBuffer(msg ? ('无法播放：' + msg) : '无法播放：流地址失效或被浏览器拦截', true);
       toast('这个电台暂时播不了，换一台试试');
     }
     registerClick(s.uuid);
@@ -972,7 +1064,10 @@
     state.customs = load('gr_customs', []);
     if (!Array.isArray(state.customs)) state.customs = [];
     // Merge any saved custom streams into favorites without duplicates.
+    // Backfill `kind` for entries saved by older versions so they route
+    // through the correct player (HLS / DASH / playlist / direct).
     state.customs.forEach(function (c) {
+      if (!c.kind) c.kind = c.hls ? 'hls' : detectKind(c.url);
       if (!state.favorites.some(function (f) { return f.uuid === c.uuid; })) {
         state.favorites.unshift(c);
       }

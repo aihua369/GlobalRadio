@@ -724,6 +724,18 @@ svg.is-solid { fill: currentColor; stroke-width: 1; }
 }
 .custom-info { flex: 1; min-width: 0; }
 .custom-info strong { display: block; font-size: 12.5px; }
+.kind-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 5px;
+  vertical-align: middle;
+}
 .custom-info small {
   display: block;
   margin-top: 3px;

@@ -151,12 +151,12 @@
           </label>
           <label class="custom-field">
             <span>直播地址</span>
-            <input type="url" id="custom-url" placeholder="https://example.com/live.mp3" autocomplete="off" inputmode="url" spellcheck="false">
+            <input type="url" id="custom-url" placeholder="https://example.com/live 或 stream.m3u8" autocomplete="off" inputmode="url" spellcheck="false">
           </label>
           <button class="solid-btn" id="btn-custom-add" type="button">
             <svg><use href="#i-check"/></svg> 添加直播源
           </button>
-          <p class="setting-hint">支持 MP3 / AAC / HLS(.m3u8)。添加后会出现在「收藏」里，可直接播放。仅保存在本机。</p>
+          <p class="setting-hint">支持全部常见格式：<b>播放列表</b> .m3u8 / .m3u / .pls / .asx / .mpd；<b>音频流</b> .mp3 / .aac / .m4a / .ogg / .flac / .ts；以及<b>无后缀</b>的 Icecast / Shoutcast 地址（如 http://host:8000/live）。播放列表会自动解析出真实流地址。添加后出现在「收藏」里，仅保存在本机。</p>
         </div>
         <div id="custom-list" class="custom-list"></div>
       </div>
