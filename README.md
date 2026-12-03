@@ -6,6 +6,17 @@
 
 ---
 
+## 下载 Android APK
+
+**直接下载**：[GlobalRadio-v1.0.0.apk](https://github.com/aihua369/GlobalRadio/raw/main/apk/GlobalRadio-v1.0.0.apk) · [在仓库里查看文件](https://github.com/aihua369/GlobalRadio/blob/main/apk/GlobalRadio-v1.0.0.apk)
+
+- 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装，无需 Root
+- 首次安装时，在系统提示里允许「安装未知来源应用」
+- 这是自签名包（非应用商店分发），系统可能提示「未知开发者」，选继续即可
+- 打开就是完整收音机界面；电台列表需要联网
+
+---
+
 ## 功能
 
 - **发现**：按 30+ 个国家/地区、30+ 种音乐风格浏览，热门电台一键换一批、加载更多
@@ -52,27 +63,25 @@ python -m http.server 8080
 
 ---
 
-## 打包成 Android APK（可选）
+## 自行重新构建 APK
 
-PWA 本身已经是可安装的手机 App。如果还需要一个能直接分发的 `.apk` 安装包，项目已配好 Capacitor：
-
-**准备环境**：Node 18+、JDK 17、Android Studio（含 Android SDK）。
+仓库里已经包含构建好的 APK 和全部原生壳源码（`android-shell/`）。要自己重建，只需 Git Bash + curl + Python，**不需要 Android Studio、Gradle 或 Maven**：
 
 ```bash
-npm install
-npm run cap:add:android     # 生成 android/ 原生工程
-npm run cap:open:android    # 用 Android Studio 打开
+bash tools/build-apk.sh
 ```
 
-在 Android Studio 里执行 **Build → Build Bundle(s) / APK(s) → Build APK(s)**，产物位于：
+脚本首次运行会自动下载 JDK 17、Android build-tools 34 和 android.jar 到 `../.build`，之后依次完成：
 
-```
-android/app/build/outputs/apk/debug/app-debug.apk
-```
+1. `aapt2` 编译图标与 Manifest
+2. `javac` + `d8` 把 `MainActivity.java` 编成 `classes.dex`
+3. 把 PWA 全部文件塞进 `assets/`
+4. `zipalign` 对齐 + 自签名（v2/v3），输出 `apk/GlobalRadio-v1.0.0.apk`
 
-之后每次改完前端代码，执行 `npm run cap:sync` 再重新构建即可。`cap:prepare` 会把 `index.html`、`style.css`、`app.js`、`manifest.json`、`sw.js` 和图标复制到 `www/`，避免把 `node_modules` 和 Python 脚本塞进 APK。
+原生壳是一个极简 WebView：把 `assets/` 映射到虚拟 `https://` 源，因此网页里的跨域请求、音频播放和 localStorage 与网页版行为一致；`app.js` 检测到原生环境时会跳过 Service Worker（资源本来就在包里）。
 
-> iOS 需要 macOS + Xcode，把命令里的 `android` 换成 `ios` 即可。
+> 签名密钥保存在 `../.build/globalradio.keystore`，同一台机器重复构建可直接覆盖安装；换机器重建会生成新签名，需先卸载旧版。
+> `package.json` 里也保留了 Capacitor 的 `cap:add:android` / `cap:sync` 脚本，作为另一种打包选择。
 
 ---
 
@@ -96,11 +105,18 @@ GlobalRadio/
 ├── app.js                # 数据源、渲染、播放器、设置（原生 JS，零依赖）
 ├── manifest.json         # PWA 安装配置（standalone / 图标 / 快捷方式）
 ├── sw.js                 # Service Worker，离线应用外壳
+├── apk/
+│   └── GlobalRadio-v1.0.0.apk  # 已签名的可安装包
+├── android-shell/
+│   ├── AndroidManifest.xml
+│   ├── res/mipmap-xxxhdpi/ic_launcher.png
+│   └── src/com/aihua369/globalradio/MainActivity.java
 ├── icons/                # 192 / 512 / maskable / Apple Touch 图标
 ├── tools/
-│   ├── make_icons.py     # 纯标准库生成 PNG 图标（python tools/make_icons.py）
-│   └── prepare-www.js    # Capacitor 打包前准备 www/
-├── capacitor.config.json # Android / iOS 打包配置
+│   ├── make_icons.py     # 纯标准库生成 PNG 图标
+│   ├── prepare-www.js    # Capacitor 打包前准备 www/
+│   └── build-apk.sh      # 一键构建并签名 APK
+├── capacitor.config.json # 可选的 Capacitor 配置
 ├── package.json
 ├── .gitignore
 └── LICENSE               # MIT

@@ -856,6 +856,8 @@
   }
 
   function registerServiceWorker() {
+    // The native Android shell already bundles every asset inside the APK.
+    if (window.GlobalRadioNative) return;
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js').catch(function () { /* offline shell is optional */ });
