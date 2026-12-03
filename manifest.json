@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "GlobalRadio · 全球网络收音机",
-  "short_name": "GlobalRadio",
+  "name": "爱华电台 · 全球网络收音机",
+  "short_name": "爱华电台",
   "description": "收听来自世界各地的网络电台，按国家、语言和风格发现好声音。",
   "lang": "zh-CN",
   "dir": "ltr",

@@ -673,6 +673,68 @@ svg.is-solid { fill: currentColor; stroke-width: 1; }
 .switch input:checked + span { background: var(--accent); border-color: transparent; }
 .switch input:checked + span::after { transform: translateX(18px); background: #fff; }
 
+/* ── Custom live streams ───────────────────────────────── */
+.custom-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.custom-field { display: flex; flex-direction: column; gap: 6px; }
+.custom-field span { font-size: 11px; color: var(--text-3); }
+.custom-field input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: 13px;
+  outline: none;
+}
+.custom-field input:focus { border-color: var(--accent); }
+.custom-field input::placeholder { color: var(--text-3); }
+.solid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.solid-btn svg { width: 15px; height: 15px; }
+.setting-hint { margin: 0; font-size: 10.5px; line-height: 1.6; color: var(--text-3); }
+.custom-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.custom-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.custom-info { flex: 1; min-width: 0; }
+.custom-info strong { display: block; font-size: 12.5px; }
+.custom-info small {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custom-item .icon-btn svg { width: 16px; height: 16px; }
+
 .about-card {
   display: flex;
   flex-direction: column;

@@ -13,7 +13,14 @@ import hashlib
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APK = os.path.join(ROOT, "apk", "GlobalRadio-v1.0.0.apk")
+APK_DIR = os.path.join(ROOT, "apk")
+# Pick the newest signed APK so the page always points at the current release.
+versions = []
+for name in os.listdir(APK_DIR):
+    if name.startswith("GlobalRadio-v") and name.endswith(".apk"):
+        versions.append(name)
+APK_NAME = sorted(versions)[-1]
+APK = os.path.join(APK_DIR, APK_NAME)
 OUT = os.path.join(ROOT, "download.html")
 
 with open(APK, "rb") as f:
@@ -28,7 +35,7 @@ TEMPLATE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1017">
-<title>GlobalRadio - 下载 Android 安装包</title>
+<title>爱华电台 - 下载 Android 安装包</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -75,21 +82,22 @@ TEMPLATE = """<!doctype html>
 <body>
 <div class="card">
   <div class="logo">&#9835;</div>
-  <h1>GlobalRadio</h1>
+  <h1>爱华电台</h1>
   <p class="sub">全球网络收音机 &middot; Android 安装包</p>
   <div class="meta">
-    <div><b>v1.0.0</b><span>版本</span></div>
+    <div><b>__VERSION__</b><span>版本</span></div>
     <div><b>__SIZE__ KB</b><span>文件大小</span></div>
     <div><b>7.0+</b><span>Android</span></div>
   </div>
-  <a class="btn" href="apk/GlobalRadio-v1.0.0.apk" download="GlobalRadio-v1.0.0.apk">下载 APK 安装包</a>
-  <span class="alt">没反应？试试 <a href="https://github.com/aihua369/GlobalRadio/blob/main/apk/GlobalRadio-v1.0.0.apk">仓库文件页</a> 的 Download raw file</span>
+  <a class="btn" href="apk/__APK__" download="__APK__">下载 APK 安装包</a>
+  <span class="alt">没反应？试试 <a href="https://github.com/aihua369/GlobalRadio/blob/main/apk/__APK__">仓库文件页</a> 的 Download raw file</span>
   <div class="hint">
     <strong style="color:#eaf1fb">安装提示</strong>
     <ol>
-      <li>点上方按钮下载 <code>GlobalRadio-v1.0.0.apk</code></li>
+      <li>点上方按钮下载 <code>__APK__</code></li>
       <li>打开安装包，按提示允许「安装未知来源应用」</li>
       <li>安装完成后打开即用，电台列表需要联网</li>
+      <li>后台播放会常驻通知；首次播放请允许通知权限</li>
     </ol>
   </div>
   <div class="hash">SHA-256: __SHA__</div>
@@ -99,7 +107,10 @@ TEMPLATE = """<!doctype html>
 </html>
 """
 
+version = APK_NAME[len("GlobalRadio-"):-len(".apk")]
 html = (TEMPLATE
+        .replace("__APK__", APK_NAME)
+        .replace("__VERSION__", version)
         .replace("__SIZE__", "%.0f" % size_kb)
         .replace("__SHA__", sha))
 

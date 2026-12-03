@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a signed, installable GlobalRadio APK without Gradle, Maven or Android Studio.
+# Build a signed, installable 爱华电台 APK without Gradle, Maven or Android Studio.
 # Only a JDK and two Android SDK packages are needed - the script downloads them
 # once into ../.build on first run.
 #
@@ -18,7 +18,7 @@ JDK="$BUILD_DIR/jdk"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34"
 WORK="$BUILD_DIR/apk-work"
-OUT="$ROOT/apk/GlobalRadio-v1.0.0.apk"
+OUT="$ROOT/apk/GlobalRadio-v1.1.0.apk"
 
 JDK_URL="https://aka.ms/download-jdk/microsoft-jdk-17-windows-x64.zip"
 BT_URL="https://dl.google.com/android/repository/build-tools_r34-windows.zip"
@@ -96,11 +96,13 @@ echo "==> aapt2 compile / link"
 "$AAPT2" link -o "$WORK/base.apk" -I "$ANDROID_JAR" \
   --manifest "$SHELL_DIR/AndroidManifest.xml" \
   --min-sdk-version 24 --target-sdk-version 34 \
+  --java "$WORK/gen" \
   -R "$WORK/compiled/res.zip" --auto-add-overlay
 
 echo "==> javac + d8"
-"$JAVAC" -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -cp "$ANDROID_JAR" \
-  -d "$WORK/classes" "$SHELL_DIR/src/com/aihua369/globalradio/MainActivity.java"
+mapfile -t JAVA_FILES < <(find "$SHELL_DIR/src" "$WORK/gen" -name '*.java')
+"$JAVAC" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -cp "$ANDROID_JAR" \
+  -d "$WORK/classes" "${JAVA_FILES[@]}"
 mapfile -t CLASS_FILES < <(find "$WORK/classes" -name '*.class')
 "$JAVA" -cp "$D8" com.android.tools.r8.D8 --lib "$ANDROID_JAR" --min-api 24 \
   --output "$WORK/dex" "${CLASS_FILES[@]}"

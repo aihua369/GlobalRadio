@@ -4,16 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1018">
-<meta name="description" content="GlobalRadio - 收听来自世界各地的网络电台，按国家、语言和风格发现好声音。">
+<meta name="description" content="爱华电台 - 收听来自世界各地的网络电台，按国家、语言和风格发现好声音，支持添加自己的直播源。">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="GlobalRadio">
+<meta name="apple-mobile-web-app-title" content="爱华电台">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
 <link rel="stylesheet" href="./style.css">
-<title>GlobalRadio · 全球网络收音机</title>
+<title>爱华电台 · 全球网络收音机</title>
 </head>
 <body>
 
@@ -44,7 +44,7 @@
     <div class="brand">
       <div class="brand-mark"><svg><use href="#i-broadcast"/></svg></div>
       <div class="brand-text">
-        <h1>GlobalRadio</h1>
+        <h1>爱华电台</h1>
         <p>把世界调到你喜欢的频率</p>
       </div>
     </div>
@@ -143,6 +143,25 @@
       </div>
 
       <div class="settings-group">
+        <h3>我的直播源</h3>
+        <div class="custom-form">
+          <label class="custom-field">
+            <span>电台名称</span>
+            <input type="text" id="custom-name" placeholder="例如：我的音乐台" autocomplete="off" maxlength="60">
+          </label>
+          <label class="custom-field">
+            <span>直播地址</span>
+            <input type="url" id="custom-url" placeholder="https://example.com/live.mp3" autocomplete="off" inputmode="url" spellcheck="false">
+          </label>
+          <button class="solid-btn" id="btn-custom-add" type="button">
+            <svg><use href="#i-check"/></svg> 添加直播源
+          </button>
+          <p class="setting-hint">支持 MP3 / AAC / HLS(.m3u8)。添加后会出现在「收藏」里，可直接播放。仅保存在本机。</p>
+        </div>
+        <div id="custom-list" class="custom-list"></div>
+      </div>
+
+      <div class="settings-group">
         <h3>数据</h3>
         <div class="setting-row">
           <div class="setting-label"><strong>电台数据源</strong><small id="api-status">尚未检测</small></div>
@@ -156,8 +175,8 @@
 
       <div class="about-card">
         <div class="about-mark"><svg><use href="#i-broadcast"/></svg></div>
-        <strong>GlobalRadio</strong>
-        <span>v1.0.0 · 全球网络收音机</span>
+        <strong>爱华电台</strong>
+        <span>v1.1.0 · 全球网络收音机</span>
         <p>电台数据来自 <a href="https://www.radio-browser.info/" target="_blank" rel="noopener noreferrer">Radio Browser</a> 社区数据库。电台流的可用性由各电台自行维护，部分地区可能受网络限制。</p>
         <a class="ghost-btn" href="https://github.com/aihua369/GlobalRadio" target="_blank" rel="noopener noreferrer">
           <svg><use href="#i-external"/></svg> 在 GitHub 上查看
@@ -193,7 +212,7 @@
     </div>
 
     <div class="sheet-meta">
-      <h2 id="sheet-title">GlobalRadio</h2>
+      <h2 id="sheet-title">爱华电台</h2>
       <p id="sheet-sub">选择一台电台开始收听</p>
       <div class="sheet-tags" id="sheet-tags"></div>
     </div>

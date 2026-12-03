@@ -1,4 +1,4 @@
-/* GlobalRadio - application logic (no framework, no build step) */
+/* 爱华电台 - application logic (no framework, no build step) */
 (function () {
   'use strict';
 
@@ -70,6 +70,7 @@
     discover: { country: '', tag: '', offset: 0, stations: [], loading: false, controller: null },
     search: { mode: 'name', stations: [], loading: false, controller: null, timer: null },
     favorites: [],
+    customs: [],
     settings: { theme: 'dark', unsafe: false },
     current: null,
     queue: [],
@@ -136,6 +137,28 @@
       document.head.appendChild(el);
     });
   }
+
+  /* ── Native bridge (Android foreground service) ─────── */
+
+  const nativeBridge = window.GlobalRadioNative || null;
+
+  function reportNativeState() {
+    if (!nativeBridge || typeof nativeBridge.onState !== 'function') return;
+    try {
+      const s = state.current;
+      nativeBridge.onState(s ? s.name : '爱华电台', s ? subOf(s) : '网络电台', !!state.isPlaying);
+    } catch (e) { /* bridge may be unavailable during teardown */ }
+  }
+
+  // Called from Java via WebView.evaluateJavascript() for notification and
+  // headset-button actions.
+  window.GlobalRadioControl = {
+    play: function () { resume(); },
+    pause: function () { pause(); },
+    next: function () { step(1); },
+    prev: function () { step(-1); },
+    stop: function () { pause(); }
+  };
 
   /* ── Data source ──────────────────────────────────────── */
 
@@ -249,6 +272,7 @@
           (s.countrycode ? '<span class="badge">' + esc(s.countrycode) + '</span>' : '') +
           (s.codec ? '<span class="badge">' + esc(s.codec) + '</span>' : '') +
           (s.bitrate ? '<span class="badge">' + s.bitrate + ' kbps</span>' : '') +
+          (s.custom ? '<span class="badge is-live">我的源</span>' : '') +
           (unsafe ? '<span class="badge is-warn">HTTP 可能受限</span>' : '') +
         '</div>' +
       '</div>' +
@@ -407,6 +431,71 @@
     refreshLists();
   }
 
+  /* ── Custom live streams ─────────────────────────────── */
+
+  function makeCustom(name, url) {
+    return {
+      uuid: 'custom:' + url,
+      name: String(name).trim().slice(0, 60),
+      url: String(url).trim(),
+      favicon: '', country: '', countrycode: '', state: '', language: '',
+      tags: ['我的直播源'], codec: '', bitrate: 0, hls: /\.m3u8(\?|$)/i.test(url) ? 1 : 0,
+      votes: 0, homepage: '', custom: true
+    };
+  }
+
+  function customValid(url) {
+    return /^(https?:\/\/)/i.test(url) && !/[\s<>"']/.test(url);
+  }
+
+  function addCustom() {
+    const nameEl = $('#custom-name');
+    const urlEl = $('#custom-url');
+    const name = nameEl.value.trim();
+    const url = urlEl.value.trim();
+    if (!name) { toast('请填写电台名称'); nameEl.focus(); return; }
+    if (!customValid(url)) { toast('请填写有效的 http(s) 直播地址'); urlEl.focus(); return; }
+    if (state.customs.some(function (c) { return c.url === url; })) { toast('这个直播源已经添加过了'); return; }
+
+    const s = makeCustom(name, url);
+    state.customs.unshift(s);
+    state.favorites.unshift(s);
+    save('gr_customs', state.customs);
+    save('gr_favorites', state.favorites);
+    nameEl.value = '';
+    urlEl.value = '';
+    renderCustoms();
+    refreshLists();
+    haptic();
+    toast('已添加「' + s.name + '」，可在收藏里播放');
+  }
+
+  function removeCustom(uuid) {
+    state.customs = state.customs.filter(function (c) { return c.uuid !== uuid; });
+    state.favorites = state.favorites.filter(function (f) { return f.uuid !== uuid; });
+    save('gr_customs', state.customs);
+    save('gr_favorites', state.favorites);
+    renderCustoms();
+    refreshLists();
+    toast('已删除该直播源');
+  }
+
+  function renderCustoms() {
+    const el = $('#custom-list');
+    if (!el) return;
+    if (!state.customs.length) {
+      el.innerHTML = '<p class="setting-hint">还没有添加直播源。填入名称和直播地址，保存后会出现在「收藏」里。</p>';
+      return;
+    }
+    el.innerHTML = state.customs.map(function (c) {
+      return '<div class="custom-item">' +
+        '<div class="custom-info"><strong>' + esc(c.name) + '</strong><small>' + esc(c.url) + '</small></div>' +
+        '<button class="icon-btn" data-remove="' + esc(c.uuid) + '" type="button" aria-label="删除">' +
+          '<svg><use href="#i-x"/></svg></button>' +
+      '</div>';
+    }).join('');
+  }
+
   function refreshLists() {
     const scroll = $('#main-scroll').scrollTop;
     if (state.discover.stations.length) renderStationList($('#discover-list'), state.discover.stations, 'discover');
@@ -478,6 +567,7 @@
     if (navigator.mediaSession) {
       try { navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'; } catch (e) { /* ignore */ }
     }
+    reportNativeState();
   }
 
   function updateMediaSession(s) {
@@ -486,7 +576,7 @@
       navigator.mediaSession.metadata = new MediaMetadata({
         title: s.name,
         artist: subOf(s),
-        album: 'GlobalRadio',
+        album: '爱华电台',
         artwork: [{
           src: new URL('./icons/icon-512.png', location.href).href,
           sizes: '512x512',
@@ -517,6 +607,7 @@
     renderCurrent();
     updateMediaSession(s);
     refreshLists();
+    reportNativeState();
     haptic();
 
     const audio = $('#audio');
@@ -767,9 +858,9 @@
     $('#sheet-share').addEventListener('click', async function () {
       const s = state.current;
       if (!s) { toast('还没有正在播放的电台'); return; }
-      const text = '正在 GlobalRadio 收听 ' + s.name;
+      const text = '正在爱华电台收听 ' + s.name;
       if (navigator.share) {
-        try { await navigator.share({ title: 'GlobalRadio', text: text, url: location.href }); }
+        try { await navigator.share({ title: '爱华电台', text: text, url: location.href }); }
         catch (e) { /* user cancelled */ }
       } else {
         try { await navigator.clipboard.writeText(text + ' ' + s.url); toast('已复制电台信息'); }
@@ -806,6 +897,16 @@
       save('gr_settings', state.settings);
       applyTheme();
     });
+    // Custom live streams
+    $('#btn-custom-add').addEventListener('click', addCustom);
+    $('#custom-url').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addCustom(); }
+    });
+    $('#custom-list').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-remove]');
+      if (btn) removeCustom(btn.dataset.remove);
+    });
+
     $('#set-unsafe').addEventListener('change', function () {
       state.settings.unsafe = this.checked;
       save('gr_settings', state.settings);
@@ -868,6 +969,14 @@
   function init() {
     state.favorites = load('gr_favorites', []);
     if (!Array.isArray(state.favorites)) state.favorites = [];
+    state.customs = load('gr_customs', []);
+    if (!Array.isArray(state.customs)) state.customs = [];
+    // Merge any saved custom streams into favorites without duplicates.
+    state.customs.forEach(function (c) {
+      if (!state.favorites.some(function (f) { return f.uuid === c.uuid; })) {
+        state.favorites.unshift(c);
+      }
+    });
     state.settings = Object.assign({ theme: 'dark', unsafe: false }, load('gr_settings', {}));
     const vol = Number(load('gr_volume', 80));
     state.volume = isNaN(vol) ? 80 : Math.min(100, Math.max(0, vol));
@@ -880,8 +989,10 @@
     $('#volume').value = state.volume;
     $('#audio').volume = state.volume / 100;
     updateTimerLabel();
+    renderCustoms();
     renderFavorites();
     renderPlayState();
+    reportNativeState();
 
     const requested = new URLSearchParams(location.search).get('tab');
     switchTab(requested || 'discover');

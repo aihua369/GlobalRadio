@@ -1,6 +1,8 @@
-# GlobalRadio · 全球网络收音机
+# 爱华电台 · 全球网络收音机
 
 一个**手机优先**的网络收音机 App。打开就是全屏应用界面，可以装到手机主屏幕，也可以打包成 Android APK。无需后端、无需构建、无需申请 API Key。
+
+> **v1.1.0 更新**：App 更名为「爱华电台」并换用新图标；新增 Android 前台服务，最小化 / 锁屏后播放不再中断，通知栏与锁屏可切台暂停；设置页新增「我的直播源」，可添加自己的 MP3 / AAC / HLS 流地址。
 
 电台数据来自 [Radio Browser](https://www.radio-browser.info/) 社区数据库，收录全球数万个公开网络电台。
 
@@ -10,13 +12,15 @@
 
 **推荐：GitHub Releases（已发布，点开即下载）**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v1.0.0>，在 **Assets** 区点 `GlobalRadio-v1.0.0.apk` 即可。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v1.1.0>，在 **Assets** 区点 `GlobalRadio-v1.1.0.apk` 即可。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v1.0.0/GlobalRadio-v1.0.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v1.1.0/GlobalRadio-v1.1.0.apk>
+
+旧版 v1.0.0 仍保留在 <https://github.com/aihua369/GlobalRadio/releases/tag/v1.0.0>。
 
 **备用：GitHub Pages 下载页**
 
-GitHub Pages 已开启（`main` / `/`），手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v1.0.0.apk>。
+GitHub Pages 已开启（`main` / `/`），手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v1.1.0.apk>。
 
 Pages 把仓库文件原样托管在 `github.io` 域名下，完全不经过 `raw.githubusercontent.com` —— 部分地区该域名被拦截，会导致 GitHub 文件页的下载按钮点了没反应。
 
@@ -24,8 +28,8 @@ Pages 把仓库文件原样托管在 `github.io` 域名下，完全不经过 `ra
 
 | 方式 | 地址 |
 | --- | --- |
-| 仓库文件页 | <https://github.com/aihua369/GlobalRadio/blob/main/apk/GlobalRadio-v1.0.0.apk> → 点右上角 **Download raw file** |
-| raw 直链 | <https://github.com/aihua369/GlobalRadio/raw/main/apk/GlobalRadio-v1.0.0.apk> |
+| 仓库文件页 | <https://github.com/aihua369/GlobalRadio/blob/main/apk/GlobalRadio-v1.1.0.apk> → 点右上角 **Download raw file** |
+| raw 直链 | <https://github.com/aihua369/GlobalRadio/raw/main/apk/GlobalRadio-v1.1.0.apk> |
 
 > 注意 URL 里的 `blob/` 不能省略：`github.com/aihua369/GlobalRadio/main/apk/...` 会返回 **Not Found**。
 
@@ -33,6 +37,8 @@ Pages 把仓库文件原样托管在 `github.io` 域名下，完全不经过 `ra
 - 首次安装时，在系统提示里允许「安装未知来源应用」
 - 这是自签名包（非应用商店分发），系统可能提示「未知开发者」，选继续即可
 - 打开就是完整收音机界面；电台列表需要联网
+- 从 v1.0.0 覆盖安装即可升级，包名 `com.aihua369.globalradio` 未变，收藏和音量设置会保留
+- Android 13+ 首次播放时会请求通知权限，允许后锁屏才有媒体控制卡片
 - 重新出包后执行 `python tools/make_download_page.py` 可重建下载页
 
 ---
@@ -43,7 +49,9 @@ Pages 把仓库文件原样托管在 `github.io` 域名下，完全不经过 `ra
 - **搜索**：按名称、风格、国家、语言搜索，带热门关键词推荐
 - **收藏**：本地保存喜欢的电台，不依赖账号
 - **播放器**：迷你播放条 + 全屏播放器、上/下一台、音量、收藏、分享、睡眠定时（15/30/60/90 分钟）
-- **锁屏控制**：通过 Media Session API 在锁屏和通知栏显示台名、封面并控制播放
+- **后台播放**：Android 版使用前台服务 + 唤醒锁 + 音频焦点，最小化或锁屏后声音持续播放；通知栏和锁屏卡片可播放/暂停/切台，耳机线控与蓝牙媒体键也可用
+- **自定义直播源**：设置页填入「电台名称 + 直播地址」即可添加自己的 MP3 / AAC / HLS 流，出现在收藏列表可直接播放，数据只存本机
+- **锁屏控制**：网页版通过 Media Session API 在锁屏和通知栏显示台名、封面并控制播放
 - **App 体验**：底部 Tab 导航、沉浸式配色、深浅主题、安全区适配、触感反馈、下拉关闭播放器
 - **离线外壳**：Service Worker 缓存应用界面，弱网时仍能打开 App（电台列表需联网）
 - **桌面预览**：在电脑上打开会自动收成手机外框，方便调试和演示

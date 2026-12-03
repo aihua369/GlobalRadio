@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>爱华电台 · 图标设计稿 v4（待确认）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 20px 64px;
+    background: radial-gradient(110% 60% at 50% 0%, #241726 0%, #10121c 55%, #0a0c13 100%);
+    color: #eef2f8;
+    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 42px; }
+  .tag { display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: 12px; color: #ffc98c; background: rgba(255,150,90,.12); border: 1px solid rgba(255,160,100,.28); }
+  h1 { margin: 16px 0 8px; font-size: 28px; letter-spacing: .5px; }
+  header p { margin: 0; color: #98a4b8; font-size: 14px; }
+  section { margin-bottom: 38px; }
+  h2 { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: #ffc98c; letter-spacing: .5px; }
+  h2 em { font-style: normal; color: #7d8aa0; font-weight: 400; margin-left: 8px; font-size: 13px; }
+  .panel { padding: 26px; border-radius: 18px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); }
+  .row { display: flex; flex-wrap: wrap; gap: 26px; align-items: center; justify-content: center; }
+  figure { margin: 0; text-align: center; }
+  figcaption { margin-top: 10px; font-size: 12px; color: #8c9ab0; }
+  img { display: block; }
+  .checker { padding: 16px; border-radius: 18px; background: linear-gradient(45deg, #cfd7e4 25%, transparent 25%, transparent 75%, #cfd7e4 75%), linear-gradient(45deg, #cfd7e4 25%, transparent 25%, transparent 75%, #cfd7e4 75%) 12px 12px, #f7f9fd; background-size: 24px 24px; }
+  .big { width: 230px; height: 230px; }
+  .s96 { width: 96px; height: 96px; }
+  .s64 { width: 64px; height: 64px; }
+  .s48 { width: 48px; height: 48px; }
+  .round { border-radius: 50%; }
+  .square { border-radius: 4px; }
+  .desktop { padding: 26px 22px 20px; border-radius: 20px; background: linear-gradient(160deg, #2b3a55, #16202f 60%, #101725); border: 1px solid rgba(255,255,255,.08); }
+  .desktop.light { background: linear-gradient(160deg, #f6f9fd, #dfe8f5 60%, #c8d7ea); border-color: rgba(0,0,0,.08); margin-top: 18px; }
+  .app-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .app-item span { font-size: 12px; color: #e8eef8; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .desktop.light .app-item span { color: #2b3550; text-shadow: 0 1px 2px rgba(255,255,255,.85); }
+  .notif { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; margin-bottom: 12px; }
+  .notif.dark { background: #1c2230; border: 1px solid rgba(255,255,255,.10); }
+  .notif.light { background: #e9edf4; color: #20293a; border: 1px solid rgba(0,0,0,.08); }
+  .notif img { width: 26px; height: 26px; }
+  .notif.light img { filter: invert(1) brightness(.35); }
+  .notif .txt { flex: 1; font-size: 13px; }
+  .notif .txt b { display: block; font-size: 14px; }
+  .notif .txt small { opacity: .7; }
+  .notif .ctl { font-size: 18px; letter-spacing: 6px; opacity: .8; }
+  .compare { display: flex; gap: 30px; justify-content: center; flex-wrap: wrap; align-items: flex-end; }
+  .note { margin-top: 22px; padding: 16px 18px; border-radius: 12px; font-size: 13px; color: #a8b5c9; background: rgba(255,255,255,.035); border-left: 3px solid #ff8a5c; }
+  .note b { color: #ffc98c; }
+  code { color: #ffd8b0; }
+  footer { text-align: center; color: #72809a; font-size: 12px; margin-top: 46px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="tag">设计稿 v4 · 按你发的图处理 · 待你确认</span>
+    <h1>爱华电台 · 图标提案</h1>
+    <p>去掉白底与水印 · 主体撑满画布 · 和淘宝支付宝一样满幅</p>
+  </header>
+
+  <section>
+    <h2>01 <em>主图标 512 × 512（棋盘格 = 透明）</em></h2>
+    <div class="panel row">
+      <figure>
+        <div class="checker"><img class="big" src="./icon-preview/icon-512.png" alt="图标大图"></div>
+        <figcaption>四角 alpha = 0，白底已透明</figcaption>
+      </figure>
+      <div style="max-width:310px;font-size:13px;color:#a8b5c9">
+        <p><b style="color:#eef2f8">按你发来的图做了什么</b>：自动裁出图标主体（水印全在裁剪框外，随白边一起删掉）；把外围白底和投影转成透明，圆角外的四角也透明；主体撑满整个正方形，不留白边。</p>
+        <p><b style="color:#eef2f8">完整保留</b>：银色金属边框、深色面板、木纹调谐旋钮、半圈刻度、橙色三角指针、白色「爱华电台」字和右下角星芒。</p>
+        <p><b style="color:#eef2f8">注意</b>：图标<b>内部</b>的白色刻度和白色文字是保留的，只清掉<b>外部连通</b>的白底 —— 否则字会一起消失。</p>
+      </div>
+    </div>
+    <div class="note">处理脚本 <code>tools/make_icons_from_reference.py</code>，素材在 <code>icon-preview/reference.png</code>。棋盘格只是展示底板，导出的 PNG 本身没有底色。</div>
+  </section>
+
+  <section>
+    <h2>02 <em>手机主屏幕上的实际大小</em></h2>
+    <div class="panel">
+      <div class="desktop row" style="gap:44px">
+        <div class="app-item"><img class="s64" src="./icon-preview/icon-192.png" alt="64px"><span>爱华电台</span></div>
+        <div class="app-item"><img class="s48" src="./icon-preview/icon-192.png" alt="48px"><span>爱华电台</span></div>
+        <div class="app-item"><img class="s96 round" src="./icon-preview/icon-maskable-512.png" alt="圆形"><span>爱华电台</span></div>
+        <div class="app-item"><img class="s64 square" src="./icon-preview/icon-maskable-512.png" alt="方形"><span>爱华电台</span></div>
+      </div>
+      <div class="desktop light row" style="gap:44px">
+        <div class="app-item"><img class="s64" src="./icon-preview/icon-192.png" alt="64px"><span>爱华电台</span></div>
+        <div class="app-item"><img class="s48" src="./icon-preview/icon-192.png" alt="48px"><span>爱华电台</span></div>
+        <div class="app-item"><img class="s96 round" src="./icon-preview/icon-maskable-512.png" alt="圆形"><span>爱华电台</span></div>
+        <div class="app-item"><img class="s64 square" src="./icon-preview/icon-maskable-512.png" alt="方形"><span>爱华电台</span></div>
+      </div>
+      <div class="note">主体撑满图标框（跟淘宝 / 支付宝的图标占比一致，不是缩在中间的一小块）；深浅壁纸都能看清。maskable 版本按 Android 规范内缩 22% 放进安全区，避免被圆形 / 方形遮罩切掉边框。</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>03 <em>原图 → 处理后对比</em></h2>
+    <div class="panel compare">
+      <figure><img class="s96" src="./icon-preview/reference.png" alt="原图"><figcaption>你发的原图：白底 + 两处水印</figcaption></figure>
+      <figure><img class="s96" src="./icon-preview/icon-512.png" alt="处理后"><figcaption>处理后：透明底、无水印</figcaption></figure>
+    </div>
+    <div class="note">左上角 <b>AI生成</b> 和右下角 <b>千问</b> 都在主体裁剪框之外，已随白边一起删除；放大检查过 512 图，没有残留文字或灰影。</div>
+  </section>
+
+  <section>
+    <h2>04 <em>后台播放时的通知栏小图标</em></h2>
+    <div class="panel">
+      <div class="notif dark">
+        <img src="./icon-preview/ic_stat_radio.png" alt="通知图标">
+        <div class="txt"><b>爱华电台</b><small>正在播放 · 点击进入</small></div>
+        <div class="ctl">❮ ▶ ❯</div>
+      </div>
+      <div class="notif light">
+        <img src="./icon-preview/ic_stat_radio.png" alt="通知图标">
+        <div class="txt"><b>爱华电台</b><small>正在播放 · 点击进入</small></div>
+        <div class="ctl">❮ ▶ ❯</div>
+      </div>
+      <div class="note">按新图标重新画的调谐旋钮白色剪影，专供状态栏 / 通知栏使用（Android 会把小图标渲染成纯色）。配合前台服务，最小化后声音不断、锁屏能切台。</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>05 <em>确认后我会做什么</em></h2>
+    <div class="panel note" style="margin-top:0">
+      <b>目前仍是预览稿</b>：仓库里 <code>icons/</code> 的正式图标一个没动，APK 没重打，也没提交到 GitHub。你说「可以换」，我会把这套图标替换进正式目录，并把 App 显示名改成「爱华电台」（包名 <code>com.aihua369.globalradio</code> 不变、可覆盖升级），连同<b>前台服务后台播放</b>、<b>设置页自定义直播源</b>一起打包成 v1.1.0 的 APK，发布到 GitHub Release。
+    </div>
+  </section>
+
+  <footer>爱华电台 · 图标提案 v4 · 素材来自用户提供的参考图 · tools/make_icons_from_reference.py --preview</footer>
+
+</div>
+</body>
+</html>
