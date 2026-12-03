@@ -296,6 +296,7 @@ def render_badge(size, inset=0.78):
 def main():
     args = sys.argv[1:]
     preview = "--preview" in args
+    keep_frame = "--keep-frame" in args
     src_path = SOURCE
     if "--source" in args:
         src_path = args[args.index("--source") + 1]
@@ -304,14 +305,21 @@ def main():
     print("source:", src_path)
 
     w, h, rgb = decode_png(src_path)
-    bbox = find_bbox(w, h, rgb)
-    # Inset the crop so the icon body (silver rim included) is blown up to
-    # fill the whole canvas; the dark drop shadow outside the rim falls
-    # outside the crop and disappears. This "bigger rim" approach is cleaner
-    # than trying to erase individual shadow pixels.
-    inset = 14
-    bbox = (bbox[0] + inset, bbox[1] + inset, bbox[2] - inset, bbox[3] - inset)
-    print("image: %dx%d | icon body bbox (inset %dpx): %s (watermarks outside)" % (w, h, inset, bbox))
+    if keep_frame:
+        # Keep the artwork's original composition: the dial sits centred with
+        # a comfortable margin all around. Only the white backdrop is knocked
+        # out; nothing is cropped or blown up to the canvas edge.
+        bbox = (0, 0, w - 1, h - 1)
+        print("image: %dx%d | KEEP-FRAME: full canvas, original composition" % (w, h))
+    else:
+        bbox = find_bbox(w, h, rgb)
+        # Inset the crop so the icon body (silver rim included) is blown up to
+        # fill the whole canvas; the dark drop shadow outside the rim falls
+        # outside the crop and disappears. This "bigger rim" approach is cleaner
+        # than trying to erase individual shadow pixels.
+        inset = 14
+        bbox = (bbox[0] + inset, bbox[1] + inset, bbox[2] - inset, bbox[3] - inset)
+        print("image: %dx%d | icon body bbox (inset %dpx): %s (watermarks outside)" % (w, h, inset, bbox))
     side, cropped = crop_square(w, h, rgb, bbox)
     rgba = knock_out_background(side, cropped)
     opaque = sum(1 for i in range(side * side) if rgba[i * 4 + 3] > 8)
