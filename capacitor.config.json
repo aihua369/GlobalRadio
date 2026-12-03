@@ -1,0 +1,13 @@
+{
+  "appId": "com.aihua369.globalradio",
+  "appName": "GlobalRadio",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#0b1018"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "globalradio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GlobalRadio - a mobile-first internet radio app (PWA, optionally packaged as an Android APK with Capacitor)",
+  "license": "MIT",
+  "scripts": {
+    "dev": "npx --yes http-server -p 5173 -c-1 .",
+    "cap:prepare": "node tools/prepare-www.js",
+    "cap:add:android": "npm run cap:prepare && npx cap add android",
+    "cap:sync": "npm run cap:prepare && npx cap sync android",
+    "cap:open:android": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0"
+  }
+}
