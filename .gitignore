@@ -18,5 +18,8 @@ ios/
 __pycache__/
 *.pyc
 
+# Build artifacts
+*.idsig
+
 # WorkBuddy workspace data (never commit)
 .workbuddy/

@@ -133,6 +133,7 @@ fi
 "$JAVA" -cp "$APKSIGNER" com.android.apksigner.ApkSignerTool sign \
   --ks "$KS" --ks-pass pass:globalradio --key-pass pass:globalradio \
   --v1-signing-enabled true --v2-signing-enabled true \
+  --v4-signing-enabled false \
   --out "$OUT" "$WORK/aligned.apk"
 
 echo "==> verify"
