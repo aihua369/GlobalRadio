@@ -8,9 +8,11 @@
 
 ## 下载 Android APK
 
-**推荐：下载页（不依赖 raw 域名）**
+**推荐：GitHub Pages 下载页**
 
-开启 GitHub Pages 后，用手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html>，点「下载 APK 安装包」即可。这个页面把 APK 以 base64 内嵌在 HTML 里，只走 `github.io` 域名 —— 部分地区 `raw.githubusercontent.com` 被拦截，会导致 GitHub 文件页的下载按钮点了没反应，下载页可以绕开这个问题。
+开启 GitHub Pages 后，用手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html>，点「下载 APK 安装包」即可。也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v1.0.0.apk>。
+
+GitHub Pages 会把仓库里的文件原样托管在 `github.io` 域名下，完全不经过 `raw.githubusercontent.com` —— 部分地区该域名被拦截，会导致 GitHub 文件页的下载按钮点了没反应。开启方法见下方「开启 GitHub Pages」。
 
 **其他方式**
 
@@ -127,7 +129,7 @@ GlobalRadio/
 ├── icons/                # 192 / 512 / maskable / Apple Touch 图标
 ├── tools/
 │   ├── make_icons.py     # 纯标准库生成 PNG 图标
-│   ├── make_download_page.py # 把 APK 内嵌进 download.html
+│   ├── make_download_page.py # 生成 APK 下载页 download.html
 │   ├── prepare-www.js    # Capacitor 打包前准备 www/
 │   └── build-apk.sh      # 一键构建并签名 APK
 ├── capacitor.config.json # 可选的 Capacitor 配置

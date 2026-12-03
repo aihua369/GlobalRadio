@@ -42,6 +42,10 @@ self.addEventListener('fetch', (event) => {
   // Live radio metadata must stay fresh: never cache API responses or audio.
   if (!sameOrigin) return;
 
+  // The APK and its landing page must be served byte-for-byte from the network.
+  // Otherwise an offline fallback could hand the browser index.html as an .apk.
+  if (url.pathname.endsWith('.apk') || url.pathname.endsWith('/download.html')) return;
+
   // Navigations (including ?tab= shortcuts) always go to the network first.
   if (req.mode === 'navigate') {
     event.respondWith(fetch(req).catch(function () { return caches.match('./index.html'); }));
