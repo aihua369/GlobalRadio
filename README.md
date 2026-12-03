@@ -8,14 +8,24 @@
 
 ## 下载 Android APK
 
-**直接下载**：[GlobalRadio-v1.0.0.apk](https://github.com/aihua369/GlobalRadio/raw/main/apk/GlobalRadio-v1.0.0.apk) · [在仓库里查看文件](https://github.com/aihua369/GlobalRadio/blob/main/apk/GlobalRadio-v1.0.0.apk)
+**推荐：下载页（不依赖 raw 域名）**
+
+开启 GitHub Pages 后，用手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html>，点「下载 APK 安装包」即可。这个页面把 APK 以 base64 内嵌在 HTML 里，只走 `github.io` 域名 —— 部分地区 `raw.githubusercontent.com` 被拦截，会导致 GitHub 文件页的下载按钮点了没反应，下载页可以绕开这个问题。
+
+**其他方式**
+
+| 方式 | 地址 |
+| --- | --- |
+| 仓库文件页 | <https://github.com/aihua369/GlobalRadio/blob/main/apk/GlobalRadio-v1.0.0.apk> → 点右上角 **Download raw file** |
+| raw 直链 | <https://github.com/aihua369/GlobalRadio/raw/main/apk/GlobalRadio-v1.0.0.apk> |
+
+> 注意 URL 里的 `blob/` 不能省略：`github.com/aihua369/GlobalRadio/main/apk/...` 会返回 **Not Found**。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装，无需 Root
 - 首次安装时，在系统提示里允许「安装未知来源应用」
 - 这是自签名包（非应用商店分发），系统可能提示「未知开发者」，选继续即可
 - 打开就是完整收音机界面；电台列表需要联网
-
-> 直链若没有自动下载，就打开上面的文件页，点右上角 **Download**（或 `Download raw file`）。
+- 重新出包后执行 `python tools/make_download_page.py` 可重建下载页
 
 ---
 
@@ -103,6 +113,7 @@ bash tools/build-apk.sh
 ```
 GlobalRadio/
 ├── index.html            # App 结构 + SVG 图标 sprite
+├── download.html         # 内嵌 APK 的自包含下载页（GitHub Pages）
 ├── style.css             # 移动优先样式、深浅主题、手机外框
 ├── app.js                # 数据源、渲染、播放器、设置（原生 JS，零依赖）
 ├── manifest.json         # PWA 安装配置（standalone / 图标 / 快捷方式）
@@ -116,6 +127,7 @@ GlobalRadio/
 ├── icons/                # 192 / 512 / maskable / Apple Touch 图标
 ├── tools/
 │   ├── make_icons.py     # 纯标准库生成 PNG 图标
+│   ├── make_download_page.py # 把 APK 内嵌进 download.html
 │   ├── prepare-www.js    # Capacitor 打包前准备 www/
 │   └── build-apk.sh      # 一键构建并签名 APK
 ├── capacitor.config.json # 可选的 Capacitor 配置

@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Generate a self-contained APK download page for GitHub Pages.
+
+The APK is embedded as base64 so the page works from the github.io domain
+without ever touching raw.githubusercontent.com (which is blocked on some
+networks). Re-run after rebuilding the APK:
+
+    python tools/make_download_page.py
+"""
+import base64
+import hashlib
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APK = os.path.join(ROOT, "apk", "GlobalRadio-v1.0.0.apk")
+OUT = os.path.join(ROOT, "download.html")
+
+with open(APK, "rb") as f:
+    data = f.read()
+
+b64 = base64.b64encode(data).decode("ascii")
+sha = hashlib.sha256(data).hexdigest()
+size_kb = len(data) / 1024
+
+TEMPLATE = """<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1017">
+<title>GlobalRadio - 下载 Android 安装包</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; padding: 32px 20px calc(32px + env(safe-area-inset-bottom));
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(120% 80% at 50% 0%, #16283d 0%, #0b1017 60%, #070a0f 100%);
+    color: #eaf1fb; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .card {
+    width: 100%; max-width: 420px; padding: 30px 26px;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.10);
+    border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  }
+  .logo {
+    width: 62px; height: 62px; margin: 0 auto 18px; border-radius: 18px;
+    display: grid; place-items: center; font-size: 30px;
+    background: linear-gradient(145deg, #ff5b6e, #ff9a4d);
+  }
+  h1 { margin: 0; text-align: center; font-size: 24px; letter-spacing: .3px; }
+  .sub { margin: 6px 0 24px; text-align: center; color: #93a5bd; font-size: 14px; }
+  .meta {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 24px;
+  }
+  .meta div {
+    padding: 12px 6px; text-align: center; border-radius: 12px;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07);
+  }
+  .meta b { display: block; font-size: 15px; }
+  .meta span { font-size: 11px; color: #8fa2bb; }
+  button {
+    width: 100%; padding: 16px; border: 0; border-radius: 14px; cursor: pointer;
+    font: 600 17px/1 inherit; color: #fff;
+    background: linear-gradient(135deg, #ff4d63, #ff8a3d);
+    box-shadow: 0 10px 26px rgba(255,77,99,.30);
+  }
+  button:active { transform: translateY(1px); }
+  .hint { margin-top: 22px; font-size: 13px; color: #93a5bd; }
+  .hint ol { margin: 8px 0 0; padding-left: 20px; }
+  .hint li { margin: 5px 0; }
+  .hash { margin-top: 18px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: #63758e; word-break: break-all; }
+  .note { margin-top: 14px; font-size: 12px; color: #6f829c; text-align: center; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">&#9835;</div>
+  <h1>GlobalRadio</h1>
+  <p class="sub">全球网络收音机 &middot; Android 安装包</p>
+  <div class="meta">
+    <div><b>v1.0.0</b><span>版本</span></div>
+    <div><b>__SIZE__ KB</b><span>文件大小</span></div>
+    <div><b>7.0+</b><span>Android</span></div>
+  </div>
+  <button id="dl" type="button">下载 APK 安装包</button>
+  <div class="hint">
+    <strong style="color:#eaf1fb">安装提示</strong>
+    <ol>
+      <li>点上方按钮下载 <code>GlobalRadio-v1.0.0.apk</code></li>
+      <li>打开安装包，按提示允许「安装未知来源应用」</li>
+      <li>安装完成后打开即用，电台列表需要联网</li>
+    </ol>
+  </div>
+  <div class="hash">SHA-256: __SHA__</div>
+  <div class="note">本页内嵌安装包数据，无需访问 raw 域名即可下载。</div>
+</div>
+<script>
+var B64 = "__B64__";
+document.getElementById('dl').addEventListener('click', function () {
+  var bin = atob(B64), bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  var blob = new Blob([bytes], { type: 'application/vnd.android.package-archive' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = 'GlobalRadio-v1.0.0.apk';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+});
+</script>
+</body>
+</html>
+"""
+
+html = (TEMPLATE
+        .replace("__SIZE__", "%.0f" % size_kb)
+        .replace("__SHA__", sha)
+        .replace("__B64__", b64))
+
+with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+    f.write(html)
+
+print("wrote %s (%d bytes)" % (OUT, os.path.getsize(OUT)))
+print("apk %d bytes, sha256 %s" % (len(data), sha))
