@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1018">
-<meta name="description" content="爱华电台 - 收听来自世界各地的网络电台，按国家、语言和风格发现好声音，支持添加自己的直播源。">
+<meta name="description" content="爱华电台 - 简单好用的网络收音机，内置音乐台，支持 TXT / 剪贴板导入订阅源。">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,13 +13,11 @@
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
 <link rel="stylesheet" href="./style.css">
-<title>爱华电台 · 全球网络收音机</title>
+<title>爱华电台</title>
 </head>
 <body>
 
 <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 8.6c0 4.4-8.8 10-8.8 10s-8.8-5.6-8.8-10a4.8 4.8 0 0 1 8.8-2.6 4.8 4.8 0 0 1 8.8 2.6z"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2 3.4-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-4v-.2a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2-3.4.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H4v-4h.2a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2-3.4.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2 3.4-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v4h-.2a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 19 12 8 18.5z"/></symbol>
@@ -27,15 +25,14 @@
   <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M18 6 9 12l9 6z"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M6 6l9 6-9 6z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
-  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V3h6v2M9 10h6M9 14h6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></symbol>
   <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></symbol>
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L4 8m0-5v5h5M4 13a8 8 0 0 0 14 5l2-2m0 5v-5h-5"/></symbol>
-  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-broadcast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
-  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
 </svg>
 
 <div id="app">
@@ -55,60 +52,22 @@
 
   <main id="main-scroll">
 
-    <!-- ── 发现 ───────────────────────────────────────────── -->
-    <section class="view is-active" id="view-discover">
-      <button class="fake-search" id="discover-search" type="button">
-        <svg><use href="#i-search"/></svg>
-        <span>搜索电台、国家、音乐风格…</span>
-      </button>
-
-      <div class="section-head">
-        <h2>按地区探索</h2>
-        <span class="section-note">国内按省份 · 国外精选</span>
-      </div>
-      <div class="chip-scroll" id="country-chips"></div>
-      <div class="province-chips-wrap" id="province-chips-wrap" hidden>
-        <div class="chip-scroll" id="province-chips"></div>
-      </div>
-
-      <div class="section-head">
-        <h2>按风格探索</h2>
-        <span class="section-note">热门标签</span>
-      </div>
-      <div class="chip-scroll" id="tag-chips"></div>
-
-      <div class="section-head station-head">
-        <h2 id="discover-title">全球热门电台</h2>
-        <button class="text-btn" id="btn-refresh" type="button">
-          <svg><use href="#i-refresh"/></svg> 换一批
-        </button>
-      </div>
-      <div class="station-list" id="discover-list"></div>
-      <button class="load-more" id="btn-load-more" type="button" hidden>加载更多</button>
-    </section>
-
-    <!-- ── 搜索 ───────────────────────────────────────────── -->
-    <section class="view" id="view-search">
+    <section class="view is-active" id="view-stations">
       <div class="search-field">
         <svg><use href="#i-search"/></svg>
-        <input id="search-input" type="search" inputmode="search" autocomplete="off"
-               placeholder="电台名称、风格或关键词" aria-label="搜索电台">
+        <input id="station-search" type="search" inputmode="search" autocomplete="off"
+               placeholder="搜索电台" aria-label="搜索电台">
         <button class="clear-btn" id="btn-search-clear" type="button" aria-label="清空" hidden>
           <svg><use href="#i-x"/></svg>
         </button>
       </div>
-      <div class="chip-scroll filter-chips" id="filter-chips">
-        <button class="chip is-selected" data-mode="name" type="button">名称</button>
-        <button class="chip" data-mode="tag" type="button">风格</button>
-        <button class="chip" data-mode="country" type="button">国家</button>
-        <button class="chip" data-mode="language" type="button">语言</button>
+      <div class="section-head">
+        <h2>电台库</h2>
+        <span class="section-note" id="station-count">0 个电台</span>
       </div>
-      <p class="search-hint" id="search-hint">输入关键词开始搜索，或从下方热门推荐里挑一个。</p>
-      <div class="chip-scroll" id="suggest-chips"></div>
-      <div class="station-list" id="search-list"></div>
+      <div class="station-list" id="station-list"></div>
     </section>
 
-    <!-- ── 收藏 ───────────────────────────────────────────── -->
     <section class="view" id="view-favorites">
       <div class="section-head">
         <h2>我的收藏</h2>
@@ -117,7 +76,6 @@
       <div class="station-list" id="fav-list"></div>
     </section>
 
-    <!-- ── 设置 ───────────────────────────────────────────── -->
     <section class="view" id="view-settings">
       <div class="settings-group">
         <h3>外观</h3>
@@ -131,69 +89,25 @@
       </div>
 
       <div class="settings-group">
-        <h3>播放</h3>
+        <h3>订阅源</h3>
         <div class="setting-row">
-          <div class="setting-label">
-            <strong>显示非 HTTPS 电台</strong>
-            <small>HTTPS 页面会拦截 HTTP 音频，这类电台可能无法播放</small>
-          </div>
-          <label class="switch"><input type="checkbox" id="set-unsafe"><span></span></label>
-        </div>
-        <div class="setting-row">
-          <div class="setting-label"><strong>睡眠定时</strong><small>到时间自动停止播放</small></div>
-          <button class="text-btn" id="btn-timer-shortcut" type="button">设置</button>
-        </div>
-      </div>
-
-      <div class="settings-group">
-        <h3>我的直播源</h3>
-        <div class="custom-form">
-          <label class="custom-field">
-            <span>电台名称</span>
-            <input type="text" id="custom-name" placeholder="例如：我的音乐台" autocomplete="off" maxlength="60">
-          </label>
-          <label class="custom-field">
-            <span>直播地址</span>
-            <input type="url" id="custom-url" placeholder="https://example.com/live 或 stream.m3u8" autocomplete="off" inputmode="url" spellcheck="false">
-          </label>
-          <button class="solid-btn" id="btn-custom-add" type="button">
-            <svg><use href="#i-check"/></svg> 添加直播源
+          <div class="setting-label"><strong>导入电台</strong><small>从剪贴板或 TXT 文件添加</small></div>
+          <button class="solid-btn small" id="btn-import" type="button">
+            <svg><use href="#i-plus"/></svg> 导入
           </button>
-          <button class="ghost-btn import-btn" id="btn-import-file" type="button">
-            <svg><use href="#i-down"/></svg> 从 TXT 文件导入订阅源
-          </button>
-          <input type="file" id="custom-file" accept=".txt,.m3u,.pls,text/plain" hidden>
-          <p class="setting-hint">支持全部常见格式：<b>播放列表</b> .m3u8 / .m3u / .pls / .asx / .mpd；<b>音频流</b> .mp3 / .aac / .m4a / .ogg / .flac / .ts；以及<b>无后缀</b>的 Icecast / Shoutcast 地址（如 http://host:8000/live）。播放列表会自动解析出真实流地址。<br>导入 TXT：每行一个地址，可用「名称,地址」格式，也支持 #EXTINF 的 m3u 列表。添加后出现在「收藏」里，仅保存在本机。</p>
         </div>
         <div id="custom-list" class="custom-list"></div>
-      </div>
-
-      <div class="settings-group">
-        <h3>数据</h3>
-        <div class="setting-row">
-          <div class="setting-label"><strong>电台数据源</strong><small id="api-status">尚未检测</small></div>
-          <button class="text-btn" id="btn-test-api" type="button">检测</button>
-        </div>
-        <div class="setting-row">
-          <div class="setting-label"><strong>清除离线缓存</strong><small>重新下载应用外壳</small></div>
-          <button class="text-btn" id="btn-clear-cache" type="button">清除</button>
-        </div>
       </div>
 
       <div class="about-card">
         <div class="about-mark"><svg><use href="#i-broadcast"/></svg></div>
         <strong>爱华电台</strong>
-        <span>v1.1.0 · 全球网络收音机</span>
-        <p>电台数据来自 <a href="https://www.radio-browser.info/" target="_blank" rel="noopener noreferrer">Radio Browser</a> 社区数据库。电台流的可用性由各电台自行维护，部分地区可能受网络限制。</p>
-        <a class="ghost-btn" href="https://github.com/aihua369/GlobalRadio" target="_blank" rel="noopener noreferrer">
-          <svg><use href="#i-external"/></svg> 在 GitHub 上查看
-        </a>
+        <span>v1.2.0 · 简单版</span>
       </div>
     </section>
 
   </main>
 
-  <!-- ── 迷你播放条 ───────────────────────────────────────── -->
   <div class="mini-player" id="mini-player" hidden>
     <button class="mini-main" id="mini-open" type="button" aria-label="打开播放器">
       <div class="art art-sm" id="mini-art"></div>
@@ -206,42 +120,28 @@
     <button class="mini-toggle" id="mini-toggle" type="button" aria-label="播放或暂停"><svg><use href="#i-play"/></svg></button>
   </div>
 
-  <!-- ── 全屏播放器 ───────────────────────────────────────── -->
   <div class="player-sheet" id="player-sheet" aria-hidden="true">
     <div class="sheet-top">
       <button class="icon-btn" id="sheet-close" type="button" aria-label="收起"><svg><use href="#i-down"/></svg></button>
       <span>正在收听</span>
-      <button class="icon-btn" id="sheet-share" type="button" aria-label="分享"><svg><use href="#i-share"/></svg></button>
+      <span class="sheet-top-space"></span>
     </div>
-
-    <div class="sheet-art-wrap">
-      <div class="art art-xl" id="sheet-art"></div>
-    </div>
-
+    <div class="sheet-art-wrap"><div class="art art-xl" id="sheet-art"></div></div>
     <div class="sheet-meta">
       <h2 id="sheet-title">爱华电台</h2>
       <p id="sheet-sub">选择一台电台开始收听</p>
-      <div class="sheet-tags" id="sheet-tags"></div>
     </div>
-
-    <div class="wave" id="wave" aria-hidden="true">
-      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-    </div>
-
     <p class="buffer-state" id="buffer-state">准备就绪</p>
-
     <div class="transport">
       <button class="icon-btn tr-side" id="btn-prev" type="button" aria-label="上一个"><svg><use href="#i-prev"/></svg></button>
       <button class="play-big" id="btn-play" type="button" aria-label="播放"><svg><use href="#i-play"/></svg></button>
       <button class="icon-btn tr-side" id="btn-next" type="button" aria-label="下一个"><svg><use href="#i-next"/></svg></button>
     </div>
-
     <div class="sheet-tools">
       <button class="tool-btn" id="sheet-fav" type="button"><svg><use href="#i-heart"/></svg><span>收藏</span></button>
       <button class="tool-btn" id="sheet-timer" type="button"><svg><use href="#i-timer"/></svg><span id="timer-label">定时</span></button>
       <div class="volume-wrap"><svg><use href="#i-volume"/></svg><input type="range" id="volume" min="0" max="100" value="80" aria-label="音量"></div>
     </div>
-
     <div class="timer-menu" id="timer-menu" hidden>
       <button data-minutes="0" class="is-selected" type="button">关闭</button>
       <button data-minutes="15" type="button">15 分钟</button>
@@ -251,18 +151,31 @@
     </div>
   </div>
 
-  <!-- ── 底部导航 ─────────────────────────────────────────── -->
   <nav class="tab-bar" id="tab-bar">
-    <button class="tab is-active" data-tab="discover" type="button"><svg><use href="#i-compass"/></svg><span>发现</span></button>
-    <button class="tab" data-tab="search" type="button"><svg><use href="#i-search"/></svg><span>搜索</span></button>
+    <button class="tab is-active" data-tab="stations" type="button"><svg><use href="#i-broadcast"/></svg><span>电台</span></button>
     <button class="tab" data-tab="favorites" type="button"><svg><use href="#i-heart"/></svg><span>收藏</span></button>
     <button class="tab" data-tab="settings" type="button"><svg><use href="#i-settings"/></svg><span>设置</span></button>
   </nav>
+
+  <div class="import-sheet" id="import-sheet" aria-hidden="true">
+    <div class="import-panel">
+      <div class="import-grab"></div>
+      <div class="import-head"><strong>导入电台</strong><button id="btn-import-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <button class="import-option" id="btn-import-clipboard" type="button">
+        <svg><use href="#i-clipboard"/></svg><span><strong>从剪贴板导入</strong><small>粘贴 #EXTM3U 或每行一个链接</small></span>
+      </button>
+      <button class="import-option" id="btn-import-file" type="button">
+        <svg><use href="#i-file"/></svg><span><strong>从 .txt 文件导入</strong><small>选择手机里的 TXT 文件</small></span>
+      </button>
+      <input type="file" id="custom-file" accept=".txt,.m3u,text/plain" hidden>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <audio id="audio" preload="none"></audio>
 </div>
 
+<script src="./stations.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
