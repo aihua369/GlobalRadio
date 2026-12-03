@@ -77,6 +77,7 @@ TEMPLATE = """<!doctype html>
   .hint li { margin: 5px 0; }
   .hash { margin-top: 18px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: #63758e; word-break: break-all; }
   .note { margin-top: 14px; font-size: 12px; color: #6f829c; text-align: center; }
+  .author { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); text-align: center; font-size: 13px; color: #7fb2ff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -102,6 +103,7 @@ TEMPLATE = """<!doctype html>
   </div>
   <div class="hash">SHA-256: __SHA__</div>
   <div class="note">本页与安装包同域托管，下载不经过 raw 域名。</div>
+  <div class="author">作者：爱华 QQ 498825173</div>
 </div>
 </body>
 </html>
