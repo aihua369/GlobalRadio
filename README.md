@@ -8,11 +8,17 @@
 
 ## 下载 Android APK
 
-**推荐：GitHub Pages 下载页**
+**推荐：GitHub Releases（已发布，点开即下载）**
 
-开启 GitHub Pages 后，用手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html>，点「下载 APK 安装包」即可。也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v1.0.0.apk>。
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v1.0.0>，在 **Assets** 区点 `GlobalRadio-v1.0.0.apk` 即可。直链：
 
-GitHub Pages 会把仓库里的文件原样托管在 `github.io` 域名下，完全不经过 `raw.githubusercontent.com` —— 部分地区该域名被拦截，会导致 GitHub 文件页的下载按钮点了没反应。开启方法见下方「开启 GitHub Pages」。
+<https://github.com/aihua369/GlobalRadio/releases/download/v1.0.0/GlobalRadio-v1.0.0.apk>
+
+**备用：GitHub Pages 下载页**
+
+GitHub Pages 已开启（`main` / `/`），手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v1.0.0.apk>。
+
+Pages 把仓库文件原样托管在 `github.io` 域名下，完全不经过 `raw.githubusercontent.com` —— 部分地区该域名被拦截，会导致 GitHub 文件页的下载按钮点了没反应。
 
 **其他方式**
 
@@ -46,9 +52,9 @@ GitHub Pages 会把仓库里的文件原样托管在 `github.io` 域名下，完
 
 ## 直接在手机上用（推荐，最快）
 
-### 1. 开启 GitHub Pages
+### 1. 打开在线版
 
-进入仓库 **Settings → Pages**，选择 **Deploy from a branch**，分支选 `main`、目录选 `/ (root)`，保存后等待约 1 分钟。
+GitHub Pages 已开启（Settings → Pages → `main` / `root`），无需再配置。
 
 在线地址：<https://aihua369.github.io/GlobalRadio/>
 
