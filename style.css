@@ -142,6 +142,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .about-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--surface); display: grid; place-items: center; margin: 0 auto 10px; color: var(--accent); }
 .about-card strong { display: block; color: var(--text); font-size: 14px; }
 .about-card span { font-size: 11px; }
+.about-card .about-author { display: block; margin-top: 8px; color: var(--accent); font-size: 12px; font-weight: 600; }
 
 .mini-player {
   position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom));
