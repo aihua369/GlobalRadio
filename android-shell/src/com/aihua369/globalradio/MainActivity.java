@@ -20,6 +20,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -96,7 +97,11 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return serve(request.getUrl());
+                WebResourceResponse local = serve(request.getUrl());
+                if (local != null) return local;
+                // Proxy media streams so hls.js / audio can bypass strict CORS
+                // (e.g. ngcdn00*.cnr.cn only allows app.cctv.com as origin).
+                return proxyMedia(request);
             }
         });
 
@@ -170,6 +175,76 @@ public class MainActivity extends Activity {
     private static WebResourceResponse jsonResponse(String body, int status) {
         return new WebResourceResponse("application/json", "UTF-8", status, "error",
                 corsHeaders(), new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** Transparent proxy for media requests initiated by hls.js / dash.js /
+     *  <audio>. Many CNR streams lock CORS to their own site, which blocks the
+     *  WebView origin. Fetching natively and re-serving with wildcard CORS makes
+     *  them playable. The body is streamed through (never buffered) so live
+     *  radio and large streams stay responsive. */
+    private WebResourceResponse proxyMedia(WebResourceRequest request) {
+        Uri uri = request == null ? null : request.getUrl();
+        if (uri == null) return null;
+        String scheme = uri.getScheme();
+        if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) return null;
+        String url = uri.toString();
+        // Only media-ish requests; skip scripts/images/other origins we don't own.
+        if (!isMediaUrl(url)) return null;
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(15000);
+            conn.setRequestMethod("GET");
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36");
+            conn.setRequestProperty("Referer", uri.getScheme() + "://" + uri.getHost() + "/");
+            // Forward Range so hls.js byte-range seeks keep working.
+            String range = request.getRequestHeaders().get("Range");
+            if (range != null && !range.isEmpty()) conn.setRequestProperty("Range", range);
+            int code = conn.getResponseCode();
+            String type = conn.getContentType();
+            if (type == null || type.isEmpty()) type = mediaMime(url);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Access-Control-Expose-Headers", "Content-Range, Content-Length");
+            headers.put("Cache-Control", "no-cache");
+            String contentRange = conn.getHeaderField("Content-Range");
+            if (contentRange != null) headers.put("Content-Range", contentRange);
+            String acceptRanges = conn.getHeaderField("Accept-Ranges");
+            if (acceptRanges != null) headers.put("Accept-Ranges", acceptRanges);
+            InputStream in = conn.getInputStream();
+            return new WebResourceResponse(type, "UTF-8", code, "OK", headers, in);
+        } catch (Exception e) {
+            if (conn != null) conn.disconnect();
+            return null; // let WebView try the original request
+        }
+    }
+
+    private static boolean isMediaUrl(String url) {
+        String u = url.toLowerCase(Locale.US);
+        int q = u.indexOf('?');
+        if (q > 0) u = u.substring(0, q);
+        return u.endsWith(".m3u8") || u.endsWith(".ts") || u.endsWith(".m4s")
+                || u.endsWith(".mpd") || u.endsWith(".mp3") || u.endsWith(".aac")
+                || u.endsWith(".m4a") || u.endsWith(".ogg") || u.endsWith(".flac")
+                || u.endsWith(".m3u") || u.endsWith(".pls") || u.endsWith(".asx")
+                || u.endsWith("._segment") || u.contains(".m3u8?") || u.contains("/live/");
+    }
+
+    private static String mediaMime(String url) {
+        String u = url.toLowerCase(Locale.US);
+        int q = u.indexOf('?');
+        if (q > 0) u = u.substring(0, q);
+        if (u.endsWith(".m3u8")) return "application/vnd.apple.mpegurl";
+        if (u.endsWith(".mpd")) return "application/dash+xml";
+        if (u.endsWith(".ts")) return "video/mp2t";
+        if (u.endsWith(".mp3")) return "audio/mpeg";
+        if (u.endsWith(".aac")) return "audio/aac";
+        if (u.endsWith(".m4a")) return "audio/mp4";
+        if (u.endsWith(".ogg")) return "audio/ogg";
+        if (u.endsWith(".flac")) return "audio/flac";
+        return "application/octet-stream";
     }
 
     private WebResourceResponse serve(Uri uri) {

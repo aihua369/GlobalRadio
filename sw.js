@@ -2,13 +2,15 @@
  * All paths are relative so the app also works from a GitHub Pages subpath
  * such as https://<user>.github.io/GlobalRadio/
  */
-const CACHE = 'aihua-radio-shell-v8';
+const CACHE = 'aihua-radio-shell-v9';
 const SHELL = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './stations.js',
+  './vendor/hls.min.js',
+  './vendor/dash.all.min.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

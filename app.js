@@ -2,8 +2,10 @@
 (function () {
   'use strict';
 
-  const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
-  const DASH_CDN = 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';
+  // Player libs are bundled locally: jsdelivr is unreliable on CN mobile
+  // networks, and a missing hls.js makes every m3u8 station fail to play.
+  const HLS_CDN = './vendor/hls.min.js';
+  const DASH_CDN = './vendor/dash.all.min.js';
   const COOLTV_DIRECT = 'https://cooltv.top/radio_public.json';
   const COOLTV_PROXY = './api/radio.json';   // native APK 同源代理, 绕过 CORS
   const FETCH_TIMEOUT = 6000;
