@@ -1,0 +1,37 @@
+name: Update radio list
+
+on:
+  schedule:
+    # 02:00 Beijing time (18:00 UTC previous day)
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build radio_clean.json
+        run: python tools/clean_stations.py
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add radio_clean.json tools/clean_log.txt
+          if git diff --cached --quiet; then
+            echo "No station list changes."
+          else
+            git commit -m "chore: refresh radio_clean.json"
+            git push
+          fi

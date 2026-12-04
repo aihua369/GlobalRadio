@@ -2,7 +2,7 @@
  * All paths are relative so the app also works from a GitHub Pages subpath
  * such as https://<user>.github.io/GlobalRadio/
  */
-const CACHE = 'aihua-radio-shell-v14';
+const CACHE = 'aihua-radio-shell-v15';
 const SHELL = [
   './',
   './index.html',
@@ -15,7 +15,8 @@ const SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './icons/feedback-qr.jpg'
 ];
 
 self.addEventListener('install', (event) => {

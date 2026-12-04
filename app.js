@@ -6,6 +6,8 @@
   // networks, and a missing hls.js makes every m3u8 station fail to play.
   const HLS_CDN = './vendor/hls.min.js';
   const DASH_CDN = './vendor/dash.all.min.js';
+  const CLEAN_DIRECT = './radio_clean.json';
+  const CLEAN_PROXY = './api/radio_clean.json';  // native APK 同源代理, 绕过 CORS
   const COOLTV_DIRECT = 'https://cooltv.top/radio_public.json';
   const COOLTV_PROXY = './api/radio.json';   // native APK 同源代理, 绕过 CORS
   const FETCH_TIMEOUT = 6000;
@@ -237,13 +239,41 @@
     return out;
   }
 
+  /* Parse the cleaned list produced by tools/clean_stations.py. */
+  function parseClean(json) {
+    const arr = Array.isArray(json) ? json
+      : (json && Array.isArray(json.stations) ? json.stations : null);
+    if (!arr) throw new Error('数据格式不对');
+    const out = [];
+    const seen = {};
+    arr.forEach(function (item) {
+      try {
+        if (!item || typeof item !== 'object') return;
+        const name = String(item.name || '').trim();
+        if (!name) return;
+        const raw = Array.isArray(item.urls) ? item.urls : [item.url];
+        const lines = [];
+        raw.forEach(function (u) {
+          const v = normaliseLine(u);
+          if (v && lines.indexOf(v) < 0 && lines.length < 6) lines.push(v);
+        });
+        if (!lines.length || seen[lines[0]]) return;
+        seen[lines[0]] = true;
+        out.push(makeStation(name, lines[0], false,
+          String(item.group || '').trim() || '其它', item.valid !== false, lines.slice(1)));
+      } catch (e) { /* skip single bad entry */ }
+    });
+    if (!out.length) throw new Error('没有可用电台');
+    return out;
+  }
+
   function applyInvalid(list) {
     list.forEach(function (s) { if (state.invalid[s.url]) s.valid = false; });
     return list;
   }
 
   function sourceLabel() {
-    const names = { remote: '在线列表', cache: '本地缓存', snapshot: '预置列表', fallback: '应急列表' };
+    const names = { clean: '清洗列表', remote: '在线列表', cache: '本地缓存', snapshot: '预置列表', fallback: '应急列表' };
     const time = state.sourceTime ? ' · ' + state.sourceTime : '';
     return '来源：' + (names[state.source] || '列表') + time + ' · 每站最多 6 条线路自动切换 · 第三方聚合，不保证所有电台稳定可用';
   }
@@ -353,7 +383,25 @@
     setLoading(true);
     let loaded = false;
 
-    // 1) remote feed
+    // 1) cleaned list produced by the daily GitHub Actions job
+    const cleanUrls = nativeBridge ? [CLEAN_PROXY, CLEAN_DIRECT] : [CLEAN_DIRECT];
+    for (let i = 0; i < cleanUrls.length; i++) {
+      try {
+        const json = await fetchWithTimeout(cleanUrls[i]);
+        const list = parseClean(json);
+        BUILTIN = applyInvalid(list);
+        state.source = 'clean';
+        state.sourceTime = json.update_time ? String(json.update_time).slice(5, 16) : '';
+        save(CACHE_KEY, { time: state.sourceTime, stations: list.map(function (s) {
+          return { name: s.name, url: s.url, group: s.group, lines: s.lines };
+        }) });
+        loaded = true;
+        if (manual) toast('列表已更新 · ' + list.length + ' 个电台');
+        break;
+      } catch (e) { /* try next / fall through */ }
+    }
+
+    // 2) remote feed
     const urls = nativeBridge ? [COOLTV_PROXY, COOLTV_DIRECT] : [COOLTV_DIRECT];
     for (let i = 0; i < urls.length; i++) {
       try {
@@ -371,7 +419,7 @@
       } catch (e) { /* try next / fall through */ }
     }
 
-    // 2) cached list
+    // 3) cached list
     if (!loaded) {
       const cached = load(CACHE_KEY, null);
       if (cached && Array.isArray(cached.stations) && cached.stations.length) {
@@ -388,7 +436,7 @@
       }
     }
 
-    // 3) preloaded snapshot
+    // 4) preloaded snapshot
     if (!loaded && SNAPSHOT.length) {
       BUILTIN = applyInvalid(SNAPSHOT.slice());
       state.source = 'snapshot';
@@ -396,7 +444,7 @@
       loaded = true;
     }
 
-    // 4) minimal CNR fallback
+    // 5) minimal CNR fallback
     if (!loaded) {
       BUILTIN = FALLBACK.slice();
       state.source = 'fallback';
@@ -1015,55 +1063,29 @@
       fileInput.value = '';
     });
 
-    // Author message: opens a pre-filled GitHub Issue so the author can see
-    // every message directly in the repository. No mail app is required.
-    const MESSAGE_ISSUE_URL = 'https://github.com/aihua369/GlobalRadio/issues/new';
+    // Feedback: WeChat QR is the primary channel, email is the fallback.
+    const FEEDBACK_EMAIL = 'manbig1981@foxmail.com';
     const messageSheet = $('#message-sheet');
-    const messageText = $('#message-text');
-    const messageCount = $('#message-count');
-    const openMessage = function () {
-      messageSheet.classList.add('is-open');
-      setTimeout(function () { messageText.focus(); }, 220);
-    };
+    const openMessage = function () { messageSheet.classList.add('is-open'); };
     const closeMessage = function () { messageSheet.classList.remove('is-open'); };
-    const updateCount = function () { messageCount.textContent = messageText.value.length + ' / 500'; };
     $('#btn-message').addEventListener('click', openMessage);
     $('#btn-message-close').addEventListener('click', closeMessage);
-    messageText.addEventListener('input', updateCount);
+    $('#btn-message-close-bottom').addEventListener('click', closeMessage);
     messageSheet.addEventListener('click', function (e) {
       if (e.target === messageSheet) closeMessage();
     });
-    $('#btn-message-send').addEventListener('click', function () {
-      const text = messageText.value.trim();
-      if (!text) { toast('先写点内容吧'); messageText.focus(); return; }
-      const subject = '爱华电台留言';
-      const fullText = text + '\n\n—— 来自爱华电台 App';
-      const issueUrl = MESSAGE_ISSUE_URL +
-        '?title=' + encodeURIComponent(subject) +
-        '&body=' + encodeURIComponent(fullText);
-      const copyText = function () {
-        if (nativeBridge && typeof nativeBridge.copyText === 'function') {
-          try { nativeBridge.copyText(fullText); return; } catch (e) { /* ignore */ }
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(fullText).catch(function () {});
-        }
-      };
-
-      let opened = false;
-      if (nativeBridge && typeof nativeBridge.openUrl === 'function') {
-        try { nativeBridge.openUrl(issueUrl); opened = true; } catch (e) { opened = false; }
+    $('#btn-copy-email').addEventListener('click', function () {
+      if (nativeBridge && typeof nativeBridge.copyText === 'function') {
+        try { nativeBridge.copyText(FEEDBACK_EMAIL); toast('邮箱已复制'); return; }
+        catch (e) { /* fall through to web clipboard */ }
       }
-      if (!opened) {
-        try { opened = !!window.open(issueUrl, '_blank'); } catch (e) { opened = false; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(FEEDBACK_EMAIL)
+          .then(function () { toast('邮箱已复制'); })
+          .catch(function () { toast('请长按邮箱地址复制'); });
+      } else {
+        toast('请长按邮箱地址复制');
       }
-      if (!opened) window.location.href = issueUrl;
-      copyText();
-
-      messageText.value = '';
-      updateCount();
-      closeMessage();
-      toast('已打开 GitHub 留言页，登录后发布即可');
     });
     $('#custom-list').addEventListener('click', function (e) {
       const btn = e.target.closest('[data-remove]');

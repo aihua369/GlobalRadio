@@ -18,7 +18,7 @@ JDK="$BUILD_DIR/jdk"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34"
 WORK="$BUILD_DIR/apk-work"
-OUT="$ROOT/apk/GlobalRadio-v2.1.0.apk"
+OUT="$ROOT/apk/GlobalRadio-v2.2.0.apk"
 
 JDK_URL="https://aka.ms/download-jdk/microsoft-jdk-17-windows-x64.zip"
 BT_URL="https://dl.google.com/android/repository/build-tools_r34-windows.zip"
@@ -86,7 +86,7 @@ done
 echo "==> staging assets"
 rm -rf "$WORK"
 mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/compiled" "$WORK/assets" "$SHELL_DIR/res/mipmap-xxxhdpi"
-for f in index.html style.css app.js stations.js manifest.json sw.js; do cp "$ROOT/$f" "$WORK/assets/$f"; done
+for f in index.html style.css app.js stations.js radio_clean.json manifest.json sw.js; do cp "$ROOT/$f" "$WORK/assets/$f"; done
 cp -r "$ROOT/icons" "$WORK/assets/icons"
 cp -r "$ROOT/vendor" "$WORK/assets/vendor"
 cp "$ROOT/icons/icon-192.png" "$SHELL_DIR/res/mipmap-xxxhdpi/ic_launcher.png"

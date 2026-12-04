@@ -1,8 +1,10 @@
-# 爱华电台 · 在线列表版 v2.1.0
+# 爱华电台 · 在线列表版 v2.2.0
 
 一个**手机优先**的网络收音机 App。电台列表启动时从 cooltv 在线拉取（1676 个可播台 / 37 个分组），带本地缓存和 5 条央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
-> **v2.1.0 更新**：留言改为发布到 GitHub Issues，作者可在仓库直接查看，不再调起邮件或系统分享；每个电台支持最多 6 条线路，默认线路失败时自动切换下一条，陕西等地区补充了官方源和聚合源备用线路。
+> **v2.2.0 更新（按豆包方案）**：新增每日自动清洗脚本，输出带 `urls` 数组的 `radio_clean.json`，App 优先加载清洗列表；新增自有电台表 `tools/my_own_station.json`，收录央广兜底台和陕西官方源；意见反馈改为**微信二维码为主 + 邮箱备用**，不再调起邮件或系统分享。
+>
+> **v2.1.0 更新**：每个电台支持最多 6 条线路，默认线路失败时自动切换下一条，陕西等地区补充了官方源和聚合源备用线路。
 >
 > **v2.0.5 更新**：留言默认邮箱改为 `manbig1981@foxmail.com`。
 >
@@ -24,13 +26,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.1.0>，在 **Assets** 区点 `GlobalRadio-v2.1.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.2.0>，在 **Assets** 区点 `GlobalRadio-v2.2.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v2.1.0/GlobalRadio-v2.1.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v2.2.0/GlobalRadio-v2.2.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.1.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.2.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」
@@ -39,12 +41,12 @@
 
 ## 数据源与启动逻辑
 
-1. **在线**：APK 通过原生同源代理请求 `https://cooltv.top/radio_public.json`（该接口没有 CORS 头，网页直连会被浏览器拦，所以 APK 走原生层代理；纯网页版降级到快照）。6 秒超时。
-2. **解析**：只取每条电台 `stream_url` 里第一个可用的直链，跳过 `/api/stream/s/` 鉴权代理；单条格式错误直接跳过，不崩溃。
-3. **缓存**：成功后写入 `localStorage`，下次启动先显示缓存、后台再刷新。
-4. **降级**：网络失败 / 超时 / 解析错 → 本地缓存 → 预置快照（`stations.js`）→ 5 条央广应急列表。
-5. **刷新**：搜索栏右侧的刷新按钮可手动重新拉取在线列表。
-6. **置灰**：播放报错的电台标记 `valid=false`，标题置灰划线，提示「该电台暂时无法播放」。
+1. **清洗列表（首选）**：App 优先加载 `radio_clean.json`（APK 内走 `api/radio_clean.json` 原生代理，从 GitHub Pages 拉取）。该文件由 `tools/clean_stations.py` 每日 02:00（北京时间）通过 GitHub Actions 自动生成。
+2. **自有电台**：`tools/my_own_station.json` 维护央广兜底台和陕西官方源，合并时覆盖同名条目，并支持一个台多条备用地址。
+3. **在线源（备用）**：清洗列表不可用时回退到 cooltv 原始 `radio_public.json`，保留每站最多 6 条线路。
+4. **缓存 / 降级**：清洗列表 → cooltv → 本地缓存 → 预置快照（`stations.js`）→ 5 条央广应急列表。
+5. **多线路播放**：点击电台后循环遍历 `urls`，一条失败立即切下一条，全部失败才标记 `valid=false` 并置灰。
+6. **刷新**：搜索栏右侧的刷新按钮可手动重新拉取在线列表并清除置灰记录。
 
 界面标注：列表来自第三方聚合，不保证所有电台稳定可用。
 

@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
      *  WebView cannot fetch it directly. Serving it from the app's own origin
      *  keeps the JS side a plain same-origin fetch() with a 6s timeout. */
     private static final String COOLTV_URL = "https://cooltv.top/radio_public.json";
+    private static final String CLEAN_URL = "https://aihua369.github.io/GlobalRadio/radio_clean.json";
 
     private WebResourceResponse proxyCooltv() {
         HttpURLConnection conn = null;
@@ -171,6 +172,30 @@ public class MainActivity extends Activity {
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
             conn.setRequestProperty("Referer", "https://cooltv.top/");
+            int code = conn.getResponseCode();
+            if (code != 200) return jsonResponse("{\"ok\":false,\"error\":\"http " + code + "\"}", 502);
+            InputStream in = conn.getInputStream();
+            byte[] bytes = readAll(in);
+            in.close();
+            return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
+                    corsHeaders(), new ByteArrayInputStream(bytes));
+        } catch (Exception e) {
+            return jsonResponse("{\"ok\":false,\"error\":\"network\"}", 502);
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** Serves the daily cleaned list from the same virtual origin. */
+    private WebResourceResponse proxyCleanList() {
+        HttpURLConnection conn = null;
+        try {
+            String url = CLEAN_URL + "?_net=" + System.currentTimeMillis();
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android)");
             int code = conn.getResponseCode();
             if (code != 200) return jsonResponse("{\"ok\":false,\"error\":\"http " + code + "\"}", 502);
             InputStream in = conn.getInputStream();
@@ -281,6 +306,7 @@ public class MainActivity extends Activity {
         if (path == null || path.isEmpty() || path.equals("/")) path = "index.html";
         else if (path.startsWith("/")) path = path.substring(1);
         if (path.equals("api/radio.json")) return proxyCooltv();
+        if (path.equals("api/radio_clean.json")) return proxyCleanList();
         try {
             InputStream in = getAssets().open(path);
             Map<String, String> headers = new HashMap<>();
