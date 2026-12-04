@@ -12,6 +12,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "..", "cooltv_sample.json")
 OUT = os.path.join(ROOT, "stations.js")
 
+# cooltv's satellitepull.cnr.cn feeds redirect to a signed, IP-bound 100ycdn
+# URL that fails on mobile networks. These official snrtv streams are stable.
+STREAM_FIX = {
+    "陕西音乐广播": "http://radio.snrtv.com/audio/music/index.m3u8",
+    "陕西经济广播": "http://radio.snrtv.com/audio/encnomy/index.m3u8",
+    "陕西交通广播": "http://radio.snrtv.com/audio/traffic/index.m3u8",
+    "陕西农村广播": "http://radio.snrtv.com/audio/country/index.m3u8",
+    "陕西新闻广播": "http://radio.snrtv.com/audio/news/index.m3u8",
+}
+
 FALLBACK = [
     {"name": "中国之声", "url": "http://ngcdn001.cnr.cn/live/zgzs/index.m3u8", "group": "国家台"},
     {"name": "经济之声", "url": "http://ngcdn002.cnr.cn/live/jjzs/index.m3u8", "group": "国家台"},
@@ -39,6 +49,8 @@ seen = set()
 for item in data.get("data", []):
     name = str(item.get("name") or "").strip()
     url = usable_url(item)
+    if name in STREAM_FIX:
+        url = STREAM_FIX[name]
     if not name or not url or url in seen:
         continue
     seen.add(url)

@@ -96,6 +96,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .group-tab.is-active {
   background: var(--accent); color: #fff; border-color: var(--accent);
 }
+.group-tab.is-mine:not(.is-active)::before {
+  content: ''; display: inline-block; width: 6px; height: 6px;
+  border-radius: 50%; background: #4ade80; margin-right: 6px; vertical-align: 2px;
+}
 
 .source-note {
   font-size: 10.5px; color: var(--muted); line-height: 1.5;

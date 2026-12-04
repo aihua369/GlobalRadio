@@ -39,7 +39,8 @@
     sleepEnd: 0,
     volume: 80,
     invalid: {},                  // url -> true
-    loading: false
+    loading: false,
+    region: ''                    // detected province, shown first in groups
   };
 
   /* ── Small helpers ────────────────────────────────────── */
@@ -163,6 +164,17 @@
     return KIND_LABEL[s.kind] || '网络电台';
   }
 
+  // Some cooltv feeds are tokenised / IP-bound and break on mobile networks
+  // (e.g. satellitepull.cnr.cn -> a signed 100ycdn URL). Map those stations to
+  // their official, dependency-free streams so they actually play.
+  const STREAM_FIX = {
+    '陕西音乐广播': 'http://radio.snrtv.com/audio/music/index.m3u8',
+    '陕西经济广播': 'http://radio.snrtv.com/audio/encnomy/index.m3u8',
+    '陕西交通广播': 'http://radio.snrtv.com/audio/traffic/index.m3u8',
+    '陕西农村广播': 'http://radio.snrtv.com/audio/country/index.m3u8',
+    '陕西新闻广播': 'http://radio.snrtv.com/audio/news/index.m3u8'
+  };
+
   /* Parse cooltv JSON. Skip malformed entries; pick first playable direct URL. */
   function parseCooltv(json) {
     if (!json || typeof json !== 'object' || !Array.isArray(json.data)) {
@@ -184,6 +196,7 @@
           if (/\/api\/stream\/s\//i.test(u)) return;   // auth proxy, skip
           url = u;
         });
+        if (STREAM_FIX[name]) url = STREAM_FIX[name];
         if (!url || seen[url]) return;
         seen[url] = true;
         const group = String(item.location || '').trim() || '其它';
@@ -209,12 +222,20 @@
     const el = $('#group-tabs');
     if (!el) return;
     const groups = ['全部'];
+    // National stations always sit second; the listener's own province third.
+    const preferred = ['国家台'];
+    if (state.region && state.region !== '国家台') preferred.push(state.region);
+    preferred.forEach(function (g) {
+      const exists = BUILTIN.concat(state.customs).some(function (s) { return s.group === g; });
+      if (exists && groups.indexOf(g) < 0) groups.push(g);
+    });
     BUILTIN.concat(state.customs).forEach(function (s) {
       if (s.group && groups.indexOf(s.group) < 0) groups.push(s.group);
     });
     if (groups.indexOf(state.group) < 0) state.group = '全部';
     el.innerHTML = groups.map(function (g) {
-      return '<button class="group-tab' + (g === state.group ? ' is-active' : '') +
+      const mine = (g === state.region && g !== '国家台') ? ' is-mine' : '';
+      return '<button class="group-tab' + (g === state.group ? ' is-active' : '') + mine +
         '" data-group="' + esc(g) + '" type="button">' + esc(g) + '</button>';
     }).join('');
   }
@@ -239,6 +260,59 @@
       return await resp.json();
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  // Detect the listener's province by IP so their local stations can be
+  // surfaced near the top. Never blocks startup and never fails the app.
+  const REGION_KEY = 'gr_region';
+  const REGION_APIS = [
+    'https://myip.ipip.net/json',
+    'http://ip-api.com/json/?lang=zh-CN'
+  ];
+
+  function pickProvince(text) {
+    if (!text) return '';
+    const provinces = ['北京','天津','上海','重庆','河北','山西','辽宁','吉林','黑龙江','江苏','浙江','安徽',
+      '福建','江西','山东','河南','湖北','湖南','广东','海南','四川','贵州','云南','陕西','甘肃','青海',
+      '内蒙古','广西','西藏','宁夏','新疆','香港','澳门','台湾'];
+    for (let i = 0; i < provinces.length; i++) {
+      if (text.indexOf(provinces[i]) >= 0) return provinces[i];
+    }
+    return '';
+  }
+
+  async function detectRegion() {
+    // Cached province from a previous run: use it immediately, refresh quietly.
+    const cached = load(REGION_KEY, '');
+    if (cached && typeof cached === 'string' && cached.length <= 12) {
+      state.region = cached;
+      renderGroups();
+    }
+    for (let i = 0; i < REGION_APIS.length; i++) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, 5000);
+        const resp = await fetch(REGION_APIS[i], { cache: 'no-store', signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        let province = '';
+        // ipip.net: { data: { location: ["中国","陕西","商洛","","移动"] } }
+        if (data && data.data && Array.isArray(data.data.location)) {
+          province = pickProvince(data.data.location.join(' '));
+        }
+        // ip-api.com: { regionName: "陕西", country: "中国" }
+        if (!province && data && data.country === '中国') {
+          province = pickProvince(data.regionName || '');
+        }
+        if (province) {
+          state.region = province;
+          save(REGION_KEY, province);
+          renderGroups();
+          return;
+        }
+      } catch (e) { /* offline / blocked: keep default ordering */ }
     }
   }
 
@@ -271,7 +345,8 @@
       const cached = load(CACHE_KEY, null);
       if (cached && Array.isArray(cached.stations) && cached.stations.length) {
         BUILTIN = applyInvalid(cached.stations.map(function (x) {
-          return makeStation(x.name, x.url, false, x.group);
+          const url = STREAM_FIX[x.name] || x.url;
+          return makeStation(x.name, url, false, x.group);
         }));
         state.source = 'cache';
         state.sourceTime = cached.time || '';
@@ -939,6 +1014,7 @@
     switchTab('stations');
     registerServiceWorker();
     loadStations(false);
+    detectRegion();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
