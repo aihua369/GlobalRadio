@@ -957,29 +957,45 @@
     $('#btn-message-send').addEventListener('click', function () {
       const text = messageText.value.trim();
       if (!text) { toast('先写点内容吧'); messageText.focus(); return; }
-      const subject = encodeURIComponent('爱华电台留言');
-      const body = encodeURIComponent(text + '\n\n—— 来自爱华电台 App');
-      // Native bridge opens the mail app via an Intent; PWA falls back to a
-      // mailto link. Either way the text is pre-filled for the user.
+      const subject = '爱华电台留言';
+      const fullText = text + '\n\n—— 来自爱华电台 App';
+      const copyText = function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(AUTHOR_EMAIL + '\n' + fullText).catch(function () {});
+        }
+      };
+      let openedMailApp = false;
+
+      // In the APK, ask native code first. It checks resolveActivity() before
+      // launching, so phones without a mail app never show "没有可执行的操作".
       if (nativeBridge && typeof nativeBridge.sendMail === 'function') {
-        try { nativeBridge.sendMail(AUTHOR_EMAIL, '爱华电台留言', text + '\n\n—— 来自爱华电台 App'); }
-        catch (e) { /* ignore */ }
+        try { openedMailApp = !!nativeBridge.sendMail(AUTHOR_EMAIL, subject, fullText); }
+        catch (e) { openedMailApp = false; }
+        if (!openedMailApp) {
+          // No mail app: copy the message and open QQ Mail in the browser.
+          try {
+            if (typeof nativeBridge.copyText === 'function') nativeBridge.copyText(AUTHOR_EMAIL + '\n' + fullText);
+            if (typeof nativeBridge.openUrl === 'function') nativeBridge.openUrl('https://mail.qq.com/');
+          } catch (e) { /* ignore */ }
+        }
       } else {
+        // PWA: try mailto, but always keep a clipboard copy as a backup.
         const a = document.createElement('a');
-        a.href = 'mailto:' + AUTHOR_EMAIL + '?subject=' + subject + '&body=' + body;
+        a.href = 'mailto:' + AUTHOR_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(fullText);
+        a.style.display = 'none';
         document.body.appendChild(a);
         try { a.click(); } catch (e) { /* ignore */ }
         document.body.removeChild(a);
+        copyText();
+        openedMailApp = true;
       }
+
       messageText.value = '';
       updateCount();
       closeMessage();
-      toast('正在打开邮件应用发送留言');
-      // Also copy the address so the message isn't lost on devices with no
-      // mail app configured.
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(AUTHOR_EMAIL).catch(function () {});
-      }
+      toast(openedMailApp
+        ? '正在打开邮件应用发送留言'
+        : '已复制留言，请在打开的 QQ 邮箱中粘贴发送');
     });
     $('#custom-list').addEventListener('click', function (e) {
       const btn = e.target.closest('[data-remove]');

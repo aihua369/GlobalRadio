@@ -2,6 +2,8 @@ package com.aihua369.globalradio;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -53,19 +55,65 @@ public class MainActivity extends Activity {
             // Reserved for future native UI hooks.
         }
 
-        /** Open the system mail app to send a message to the author. */
+        /** Try to open a real mail app. Returns false when the phone has no
+         *  app that can handle mailto, so the web layer can offer a fallback
+         *  instead of the system showing "没有可执行的操作". */
         @JavascriptInterface
-        public void sendMail(String address, String subject, String body) {
+        public boolean sendMail(String address, String subject, String body) {
             try {
-                Intent intent = new Intent(Intent.ACTION_SENDTO);
-                intent.setData(Uri.parse("mailto:" + address));
-                intent.putExtra(Intent.EXTRA_SUBJECT, subject);
-                intent.putExtra(Intent.EXTRA_TEXT, body);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                MainActivity.this.startActivity(Intent.createChooser(intent, "发送留言"));
-            } catch (Exception e) {
-                // No email app installed; JS side already copied the address.
-            }
+                Intent mailto = new Intent(Intent.ACTION_SENDTO);
+                mailto.setData(Uri.parse("mailto:" + address));
+                mailto.putExtra(Intent.EXTRA_SUBJECT, subject);
+                mailto.putExtra(Intent.EXTRA_TEXT, body);
+                if (mailto.resolveActivity(getPackageManager()) != null) {
+                    Intent chooser = Intent.createChooser(mailto, "发送留言");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    MainActivity.this.startActivity(chooser);
+                    return true;
+                }
+            } catch (Exception ignored) { }
+
+            // Some manufacturers expose mail apps through ACTION_SEND instead.
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("message/rfc822");
+                send.putExtra(Intent.EXTRA_EMAIL, new String[]{address});
+                send.putExtra(Intent.EXTRA_SUBJECT, subject);
+                send.putExtra(Intent.EXTRA_TEXT, body);
+                if (send.resolveActivity(getPackageManager()) != null) {
+                    Intent chooser = Intent.createChooser(send, "发送留言");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    MainActivity.this.startActivity(chooser);
+                    return true;
+                }
+            } catch (Exception ignored) { }
+            return false;
+        }
+
+        /** Reliable native clipboard write (WebView clipboard API is flaky). */
+        @JavascriptInterface
+        public void copyText(String text) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("爱华电台留言", text));
+                    } catch (Exception ignored) { }
+                }
+            });
+        }
+
+        /** Open a web page in the browser when there is no mail app. */
+        @JavascriptInterface
+        public void openUrl(String url) {
+            try {
+                Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (view.resolveActivity(getPackageManager()) != null) {
+                    MainActivity.this.startActivity(view);
+                }
+            } catch (Exception ignored) { }
         }
     }
 
