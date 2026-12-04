@@ -30,6 +30,25 @@ RB_HOSTS = ["de1", "de2", "fi1"]
 RB_SEARCH = "https://{}.api.radio-browser.info/json/stations/search"
 COOLTV = "https://cooltv.top/radio_public.json"
 
+# National / central stations. Only HLS feeds that passed a live probe on
+# 2026-12-04. Tokenised satellitepull URLs are deliberately excluded (IP-bound).
+# The app only plays HLS/DASH now, so every entry here is an .m3u8 stream.
+NATIONAL = [
+    ("中国之声", "http://ngcdn001.cnr.cn/live/zgzs/index.m3u8"),
+    ("经济之声", "https://ngcdn001.cnr.cn/live/jjzs/index.m3u8"),
+    ("音乐之声", "https://ngcdn001.cnr.cn/live/yyzs/index.m3u8"),
+    ("文艺之声", "https://ngcdn001.cnr.cn/live/wyzs/index.m3u8"),
+    ("乡村之声", "https://ngcdn001.cnr.cn/live/xczs/index.m3u8"),
+    ("老年之声", "https://ngcdn001.cnr.cn/live/lnzs/index.m3u8"),
+    ("环球资讯广播", "https://sk.cri.cn/905.m3u8"),
+    ("CCTV-1 伴音", "https://piccpndali.v.myalicdn.com/audio/cctv1_2.m3u8"),
+    ("CCTV-4 伴音", "https://piccpndali.v.myalicdn.com/audio/cctv4_2.m3u8"),
+    ("CCTV-9 伴音", "https://piccpndali.v.myalicdn.com/audio/cctv9_2.m3u8"),
+    ("CCTV-13 伴音", "https://piccpndali.v.myalicdn.com/audio/cctv13_2.m3u8"),
+    ("CCTV-15 音乐伴音", "https://piccpndali.v.myalicdn.com/audio/cctv15_2.m3u8"),
+    ("KBS 韩国国际广播", "https://api.xmgspace.me/api/kbs-stream/"),
+]
+
 MAX_LINES = 6
 TIMEOUT = 7
 WORKERS = 48
@@ -126,11 +145,23 @@ def is_dead_relay(url):
     return "/api/stream/s/" in u or "satellitepull.cnr.cn" in u
 
 
+def is_playable_line(url):
+    """Only HLS/DASH streams are kept. Direct MP3/AAC feeds are labelled
+    '音频流' in the app and fail to play on phones, so they are dropped."""
+    u = url.split("?", 1)[0].split("#", 1)[0].lower()
+    if is_dead_relay(url):
+        return False
+    if u.endswith((".m3u8", ".mpd", ".m3u", ".pls", ".asx")):
+        return True
+    # A few providers serve HLS from an extension-less endpoint.
+    return "kbs-stream" in u
+
+
 def clean_lines(lines):
     result = []
     for line in lines:
         u = normalise(line)
-        if u and not is_dead_relay(u) and u not in result and len(result) < MAX_LINES:
+        if u and is_playable_line(u) and u not in result and len(result) < MAX_LINES:
             result.append(u)
     return result
 
@@ -170,6 +201,16 @@ def add_station(stations, name, group, urls, priority):
     for u in urls:
         if u not in entry["urls"] and len(entry["urls"]) < MAX_LINES:
             entry["urls"].append(u)
+
+
+def load_national(stations):
+    """Curated national stations, highest priority so they win any merge."""
+    count = 0
+    for name, url in NATIONAL:
+        if is_playable_line(url):
+            add_station(stations, name, "国家台", [url], 0)
+            count += 1
+    return count
 
 
 def load_own(stations):
@@ -223,7 +264,7 @@ def load_radio_browser(stations):
         try:
             name = str(item.get("name") or "").strip()
             url = normalise(item.get("url_resolved") or item.get("url"))
-            if not name or not url or is_dead_relay(url):
+            if not name or not url or not is_playable_line(url):
                 continue
             state = str(item.get("state") or "").strip()
             group = STATE_CN.get(state, "") or group_of_name(name)
@@ -292,6 +333,7 @@ def main():
     stations = {}
 
     counts = {
+        "国家台": load_national(stations),
         "自有电台": load_own(stations),
         "用户列表": load_user_m3u(stations),
         "Radio Browser": load_radio_browser(stations),

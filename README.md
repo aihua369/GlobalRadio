@@ -1,6 +1,8 @@
-# 爱华电台 · 在线列表版 v2.4.0
+# 爱华电台 · 在线列表版 v2.5.0
 
-一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播直链（1606 个台 / 37 个分组），带本地缓存和 5 条央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
+一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（691 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
+
+> **v2.5.0 更新**：按反馈删除全部「音频流」（MP3/AAC 直链）电台——这类源在手机上普遍无法播放。现在列表**只保留 HLS/DASH 源**，清洗脚本、预置快照、缓存读取统一过滤，旧版缓存里的直链也会被自动剔除。国家台从 3 个扩充到 **13 个**：央广中国之声/经济之声/音乐之声/文艺之声/乡村之声/老年之声、国际台环球资讯，以及 CCTV-1/4/9/13/15 伴音、KBS 韩国国际广播。陕西保留 16 个可播 HLS 台。
 
 > **v2.4.0 修复**：v2.3.0 把 MP3/AAC 直链从原生代理里排除，导致 WebView 用 `appassets.androidplatform.net` 作为 Referer 直接请求音频流，被多数音频 CDN 拒绝连接，「音频流」分组和部分地方台全部播不了。现已让**所有媒体流（直链音频 + HLS/DASH 分片）统一走 APK 原生透明代理**：原生层用源站自域名 Referer 重新请求（央广用 `app.cctv.com`），透传 Range、补全 CORS；直播流取消读超时防止长时间静默被掐断。通知栏/媒体键/后台播放联动保持不变。
 
@@ -30,13 +32,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.4.0>，在 **Assets** 区点 `GlobalRadio-v2.4.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.5.0>，在 **Assets** 区点 `GlobalRadio-v2.5.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v2.4.0/GlobalRadio-v2.4.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v2.5.0/GlobalRadio-v2.5.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.4.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.5.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」

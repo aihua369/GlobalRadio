@@ -169,7 +169,12 @@
     let u = String(raw || '').trim();
     if (!u) return '';
     if (u.charAt(0) === '/') u = 'https://cooltv.top' + u;
-    return /^https?:\/\//i.test(u) ? u : '';
+    if (!/^https?:\/\//i.test(u)) return '';
+    // Direct MP3/AAC streams ("音频流") cannot play on phones and are dropped
+    // everywhere, including old cached lists. Only HLS/DASH/playlist survive.
+    const base = u.split(/[?#]/)[0].toLowerCase();
+    if (!/\.(m3u8|mpd|m3u|pls|asx)$/.test(base) && !/kbs-stream/i.test(base)) return '';
+    return u;
   }
 
   // Turn one cooltv `stream_url` field into up to six ordered fallback lines.
@@ -198,8 +203,25 @@
     return makeStation(item.name, lines[0], false, item.group, item.valid, lines.slice(1));
   }
 
-  const FALLBACK = (window.AIHUA_FALLBACK || []).map(stationFromItem);
-  const SNAPSHOT = (window.AIHUA_STATIONS || []).map(stationFromItem);
+  // Direct MP3/AAC feeds ("音频流") fail to play on phones and are no longer
+  // shipped in any data source. Drop them from cached/legacy lists too so the
+  // app only ever shows HLS/DASH/playlist stations.
+  function playableLines(s) {
+    if (!s) return s;
+    const lines = (s.lines || [s.url]).filter(function (u) {
+      const base = String(u || '').split(/[?#]/)[0].toLowerCase();
+      return /\.(m3u8|mpd|m3u|pls|asx)$/.test(base) || /kbs-stream/i.test(base);
+    });
+    if (!lines.length) return null;
+    s.lines = lines;
+    s.url = lines[0];
+    s.kind = detectKind(s.url);
+    s.hls = s.kind === 'hls' ? 1 : 0;
+    return s;
+  }
+
+  const FALLBACK = (window.AIHUA_FALLBACK || []).map(stationFromItem).map(playableLines).filter(Boolean);
+  const SNAPSHOT = (window.AIHUA_STATIONS || []).map(stationFromItem).map(playableLines).filter(Boolean);
 
   let BUILTIN = SNAPSHOT.slice();
 
