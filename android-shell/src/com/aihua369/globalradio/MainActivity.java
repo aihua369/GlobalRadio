@@ -55,41 +55,6 @@ public class MainActivity extends Activity {
             // Reserved for future native UI hooks.
         }
 
-        /** Try to open a real mail app. Returns false when the phone has no
-         *  app that can handle mailto, so the web layer can offer a fallback
-         *  instead of the system showing "没有可执行的操作". */
-        @JavascriptInterface
-        public boolean sendMail(String address, String subject, String body) {
-            try {
-                Intent mailto = new Intent(Intent.ACTION_SENDTO);
-                mailto.setData(Uri.parse("mailto:" + address));
-                mailto.putExtra(Intent.EXTRA_SUBJECT, subject);
-                mailto.putExtra(Intent.EXTRA_TEXT, body);
-                if (mailto.resolveActivity(getPackageManager()) != null) {
-                    Intent chooser = Intent.createChooser(mailto, "发送留言");
-                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    MainActivity.this.startActivity(chooser);
-                    return true;
-                }
-            } catch (Exception ignored) { }
-
-            // Some manufacturers expose mail apps through ACTION_SEND instead.
-            try {
-                Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType("message/rfc822");
-                send.putExtra(Intent.EXTRA_EMAIL, new String[]{address});
-                send.putExtra(Intent.EXTRA_SUBJECT, subject);
-                send.putExtra(Intent.EXTRA_TEXT, body);
-                if (send.resolveActivity(getPackageManager()) != null) {
-                    Intent chooser = Intent.createChooser(send, "发送留言");
-                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    MainActivity.this.startActivity(chooser);
-                    return true;
-                }
-            } catch (Exception ignored) { }
-            return false;
-        }
-
         /** Reliable native clipboard write (WebView clipboard API is flaky). */
         @JavascriptInterface
         public void copyText(String text) {
@@ -104,7 +69,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Open a web page in the browser when there is no mail app. */
+        /** Open a web page (e.g. the GitHub message page) in the browser. */
         @JavascriptInterface
         public void openUrl(String url) {
             try {

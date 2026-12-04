@@ -31,6 +31,9 @@
     current: null,
     queue: [],
     queueIndex: -1,
+    lineIndex: 0,                 // active fallback line for current station
+    playToken: 0,                 // ignore stale error callbacks
+    failing: false,
     isPlaying: false,
     hls: null,
     dash: null,
@@ -128,12 +131,19 @@
     return 'direct';
   }
 
-  function makeStation(name, url, custom, group, valid) {
+  function makeStation(name, url, custom, group, valid, extraLines) {
     const clean = String(url).trim();
+    const lines = [];
+    if (clean) lines.push(clean);
+    (extraLines || []).forEach(function (u) {
+      const v = String(u || '').trim();
+      if (v && lines.indexOf(v) < 0) lines.push(v);
+    });
     return {
       uuid: (custom ? 'c:' : 'b:') + clean,
       name: String(name || '未命名电台').trim().slice(0, 60),
       url: clean,
+      lines: lines.slice(0, 6),
       kind: detectKind(clean),
       hls: detectKind(clean) === 'hls' ? 1 : 0,
       custom: !!custom,
@@ -143,12 +153,51 @@
     };
   }
 
-  const FALLBACK = (window.AIHUA_FALLBACK || []).map(function (item) {
-    return makeStation(item.name, item.url, false, item.group || '国家台');
-  });
-  const SNAPSHOT = (window.AIHUA_STATIONS || []).map(function (item) {
-    return makeStation(item.name, item.url, false, item.group);
-  });
+  // Known stations whose primary feed is tokenised / IP-bound: put an official
+  // dependency-free stream first, then keep every other feed line as fallback.
+  const OFFICIAL_LINE = {
+    '陕西音乐广播': 'http://radio.snrtv.com/audio/music/index.m3u8',
+    '陕西经济广播': 'http://radio.snrtv.com/audio/encnomy/index.m3u8',
+    '陕西交通广播': 'http://radio.snrtv.com/audio/traffic/index.m3u8',
+    '陕西农村广播': 'http://radio.snrtv.com/audio/country/index.m3u8',
+    '陕西新闻广播': 'http://radio.snrtv.com/audio/news/index.m3u8'
+  };
+
+  function normaliseLine(raw) {
+    let u = String(raw || '').trim();
+    if (!u) return '';
+    if (u.charAt(0) === '/') u = 'https://cooltv.top' + u;
+    return /^https?:\/\//i.test(u) ? u : '';
+  }
+
+  // Turn one cooltv `stream_url` field into up to six ordered fallback lines.
+  // Official lines first, then plain absolute URLs, then the cooltv relay, and
+  // finally the tokenised satellitepull URLs that often break on mobile data.
+  function collectLines(raw, name) {
+    const parts = String(raw || '').split(';');
+    const lines = [];
+    const push = function (u) {
+      const v = normaliseLine(u);
+      if (v && lines.indexOf(v) < 0 && lines.length < 6) lines.push(v);
+    };
+    if (OFFICIAL_LINE[name]) push(OFFICIAL_LINE[name]);
+    parts.forEach(function (p) {
+      const u = normaliseLine(p);
+      if (u && !/satellitepull\.cnr\.cn/i.test(u) && !/\/api\/stream\/s\//i.test(u)) push(u);
+    });
+    parts.forEach(function (p) { if (/\/api\/stream\/s\//i.test(normaliseLine(p))) push(p); });
+    parts.forEach(function (p) { if (/satellitepull\.cnr\.cn/i.test(normaliseLine(p))) push(p); });
+    return lines;
+  }
+
+  function stationFromItem(item) {
+    const lines = collectLines(item.url || '', item.name);
+    if (!lines.length) return makeStation(item.name, item.url, false, item.group, item.valid);
+    return makeStation(item.name, lines[0], false, item.group, item.valid, lines.slice(1));
+  }
+
+  const FALLBACK = (window.AIHUA_FALLBACK || []).map(stationFromItem);
+  const SNAPSHOT = (window.AIHUA_STATIONS || []).map(stationFromItem);
 
   let BUILTIN = SNAPSHOT.slice();
 
@@ -164,18 +213,7 @@
     return KIND_LABEL[s.kind] || '网络电台';
   }
 
-  // Some cooltv feeds are tokenised / IP-bound and break on mobile networks
-  // (e.g. satellitepull.cnr.cn -> a signed 100ycdn URL). Map those stations to
-  // their official, dependency-free streams so they actually play.
-  const STREAM_FIX = {
-    '陕西音乐广播': 'http://radio.snrtv.com/audio/music/index.m3u8',
-    '陕西经济广播': 'http://radio.snrtv.com/audio/encnomy/index.m3u8',
-    '陕西交通广播': 'http://radio.snrtv.com/audio/traffic/index.m3u8',
-    '陕西农村广播': 'http://radio.snrtv.com/audio/country/index.m3u8',
-    '陕西新闻广播': 'http://radio.snrtv.com/audio/news/index.m3u8'
-  };
-
-  /* Parse cooltv JSON. Skip malformed entries; pick first playable direct URL. */
+  /* Parse cooltv JSON. Keep up to six ordered fallback lines per station. */
   function parseCooltv(json) {
     if (!json || typeof json !== 'object' || !Array.isArray(json.data)) {
       throw new Error('数据格式不对');
@@ -188,19 +226,11 @@
         const name = String(item.name || '').trim();
         const raw = String(item.stream_url || '');
         if (!name || !raw) return;
-        let url = '';
-        raw.split(';').forEach(function (part) {
-          if (url) return;
-          const u = part.trim();
-          if (!/^https?:\/\//i.test(u)) return;
-          if (/\/api\/stream\/s\//i.test(u)) return;   // auth proxy, skip
-          url = u;
-        });
-        if (STREAM_FIX[name]) url = STREAM_FIX[name];
-        if (!url || seen[url]) return;
-        seen[url] = true;
+        const lines = collectLines(raw, name);
+        if (!lines.length || seen[lines[0]]) return;
+        seen[lines[0]] = true;
         const group = String(item.location || '').trim() || '其它';
-        out.push(makeStation(name, url, false, group, true));
+        out.push(makeStation(name, lines[0], false, group, true, lines.slice(1)));
       } catch (e) { /* skip single bad entry */ }
     });
     if (!out.length) throw new Error('没有可用电台');
@@ -215,7 +245,7 @@
   function sourceLabel() {
     const names = { remote: '在线列表', cache: '本地缓存', snapshot: '预置列表', fallback: '应急列表' };
     const time = state.sourceTime ? ' · ' + state.sourceTime : '';
-    return '来源：' + (names[state.source] || '列表') + time + ' · 第三方聚合，不保证所有电台稳定可用';
+    return '来源：' + (names[state.source] || '列表') + time + ' · 每站最多 6 条线路自动切换 · 第三方聚合，不保证所有电台稳定可用';
   }
 
   function renderGroups() {
@@ -319,6 +349,7 @@
   /* Priority: remote -> localStorage cache -> snapshot -> 5 CNR fallback */
   async function loadStations(manual) {
     if (state.loading) return;
+    if (manual) { state.invalid = {}; save(INVALID_KEY, state.invalid); }
     setLoading(true);
     let loaded = false;
 
@@ -332,7 +363,7 @@
         state.source = 'remote';
         state.sourceTime = json.update_time ? String(json.update_time).slice(5, 16) : '';
         save(CACHE_KEY, { time: state.sourceTime, stations: list.map(function (s) {
-          return { name: s.name, url: s.url, group: s.group };
+          return { name: s.name, url: s.url, group: s.group, lines: s.lines };
         }) });
         loaded = true;
         if (manual) toast('列表已更新 · ' + list.length + ' 个电台');
@@ -345,8 +376,10 @@
       const cached = load(CACHE_KEY, null);
       if (cached && Array.isArray(cached.stations) && cached.stations.length) {
         BUILTIN = applyInvalid(cached.stations.map(function (x) {
-          const url = STREAM_FIX[x.name] || x.url;
-          return makeStation(x.name, url, false, x.group);
+          const lines = Array.isArray(x.lines) && x.lines.length
+            ? x.lines : collectLines(x.url || '', x.name);
+          if (!lines.length) lines.push(x.url);
+          return makeStation(x.name, lines[0], false, x.group, true, lines.slice(1));
         }));
         state.source = 'cache';
         state.sourceTime = cached.time || '';
@@ -594,7 +627,7 @@
     }
   }
 
-  async function attachHls(url, audio) {
+  async function attachHls(url, audio, onFatal) {
     if (audio.canPlayType('application/vnd.apple.mpegurl')) {
       audio.src = url;
       return;
@@ -606,8 +639,8 @@
       state.hls.attachMedia(audio);
       state.hls.on(window.Hls.Events.ERROR, function (_evt, data) {
         if (data && data.fatal) {
-          if (state.current && state.current.url === url) markInvalid(state.current);
           setBuffer('这个直播流暂时无法播放', true);
+          if (typeof onFatal === 'function') onFatal(new Error('HLS 直播流中断'));
         }
       });
     } else {
@@ -717,12 +750,52 @@
     return found;
   }
 
-  async function playStation(s, list, index) {
-    if (!s || !s.url) { toast('这个电台没有可用的直播地址'); return; }
+  function linesOf(s) {
+    if (!s) return [];
+    if (Array.isArray(s.lines) && s.lines.length) return s.lines;
+    return s.url ? [s.url] : [];
+  }
+
+  // A line may fail through the HLS callback, the audio error event or a
+  // rejected play() promise. The token makes sure only the active attempt wins.
+  function failCurrentLine(token) {
+    if (token !== state.playToken || state.failing) return;
+    const s = state.current;
+    if (!s) return;
+    state.failing = true;
+    state.isPlaying = false;
+    renderPlayState();
+    const lines = linesOf(s);
+    const next = state.lineIndex + 1;
+    if (next < lines.length) {
+      setBuffer('线路 ' + (state.lineIndex + 1) + '/' + lines.length + ' 失败，正在切换…', true);
+      setTimeout(function () {
+        state.failing = false;
+        if (state.current === s && token === state.playToken) {
+          playStation(s, state.queue, state.queueIndex, next);
+        }
+      }, 400);
+    } else {
+      setBuffer(lines.length > 1
+        ? ('全部 ' + lines.length + ' 条线路都无法播放') : '这个直播流打不开', true);
+      toast('这个电台暂时播不了，换个台试试');
+      markInvalid(s);
+      state.failing = false;
+    }
+  }
+
+  async function playStation(s, list, index, lineIndex) {
+    const lines = linesOf(s);
+    if (!lines.length) { toast('这个电台没有可用的直播地址'); return; }
     if (!s.valid) { toast('该电台暂时无法播放，换个台试试'); return; }
     state.queue = (list && list.length) ? list : [s];
     state.queueIndex = index >= 0 ? index : 0;
     state.current = s;
+    state.lineIndex = typeof lineIndex === 'number' ? lineIndex : 0;
+    if (state.lineIndex >= lines.length) state.lineIndex = 0;
+    state.playToken += 1;
+    state.failing = false;
+    const token = state.playToken;
     renderCurrent();
     updateMediaSession(s);
     refreshLists();
@@ -734,26 +807,32 @@
     audio.pause();
     audio.removeAttribute('src');
     try { audio.load(); } catch (e) { /* ignore */ }
-    setBuffer('正在连接直播流…');
+    setBuffer(lines.length > 1
+      ? ('正在连接直播流 · 线路 ' + (state.lineIndex + 1) + '/' + lines.length)
+      : '正在连接直播流…');
 
     try {
-      let kind = s.kind || detectKind(s.url);
-      let streamUrl = s.url;
+      let streamUrl = lines[state.lineIndex];
+      let kind = detectKind(streamUrl);
       if (kind === 'playlist') {
         setBuffer('正在解析播放列表…');
-        streamUrl = await resolvePlaylist(s.url);
+        streamUrl = await resolvePlaylist(streamUrl);
         kind = detectKind(streamUrl);
       }
-      if (kind === 'hls') await attachHls(streamUrl, audio);
+      if (kind === 'hls') await attachHls(streamUrl, audio, function () { failCurrentLine(token); });
       else if (kind === 'dash') await attachDash(streamUrl, audio);
       else audio.src = streamUrl;
       audio.volume = state.volume / 100;
       await audio.play();
     } catch (e) {
+      if (token !== state.playToken) return;
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
+        setBuffer('点一下播放按钮再试', true);
+        return;
+      }
       const msg = (e && e.message) ? e.message : '';
       setBuffer(msg ? ('无法播放：' + msg) : '无法播放：流地址失效或被浏览器拦截', true);
-      toast('这个电台暂时播不了，换一台试试');
-      markInvalid(s);
+      failCurrentLine(token);
     }
   }
 
@@ -936,9 +1015,9 @@
       fileInput.value = '';
     });
 
-    // Author message: opens the phone's mail app with the text pre-filled.
-    // The address is kept in code so it isn't shown in the UI.
-    const AUTHOR_EMAIL = 'manbig1981@foxmail.com';
+    // Author message: opens a pre-filled GitHub Issue so the author can see
+    // every message directly in the repository. No mail app is required.
+    const MESSAGE_ISSUE_URL = 'https://github.com/aihua369/GlobalRadio/issues/new';
     const messageSheet = $('#message-sheet');
     const messageText = $('#message-text');
     const messageCount = $('#message-count');
@@ -959,43 +1038,32 @@
       if (!text) { toast('先写点内容吧'); messageText.focus(); return; }
       const subject = '爱华电台留言';
       const fullText = text + '\n\n—— 来自爱华电台 App';
+      const issueUrl = MESSAGE_ISSUE_URL +
+        '?title=' + encodeURIComponent(subject) +
+        '&body=' + encodeURIComponent(fullText);
       const copyText = function () {
+        if (nativeBridge && typeof nativeBridge.copyText === 'function') {
+          try { nativeBridge.copyText(fullText); return; } catch (e) { /* ignore */ }
+        }
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(AUTHOR_EMAIL + '\n' + fullText).catch(function () {});
+          navigator.clipboard.writeText(fullText).catch(function () {});
         }
       };
-      let openedMailApp = false;
 
-      // In the APK, ask native code first. It checks resolveActivity() before
-      // launching, so phones without a mail app never show "没有可执行的操作".
-      if (nativeBridge && typeof nativeBridge.sendMail === 'function') {
-        try { openedMailApp = !!nativeBridge.sendMail(AUTHOR_EMAIL, subject, fullText); }
-        catch (e) { openedMailApp = false; }
-        if (!openedMailApp) {
-          // No mail app: copy the message and open QQ Mail in the browser.
-          try {
-            if (typeof nativeBridge.copyText === 'function') nativeBridge.copyText(AUTHOR_EMAIL + '\n' + fullText);
-            if (typeof nativeBridge.openUrl === 'function') nativeBridge.openUrl('https://mail.qq.com/');
-          } catch (e) { /* ignore */ }
-        }
-      } else {
-        // PWA: try mailto, but always keep a clipboard copy as a backup.
-        const a = document.createElement('a');
-        a.href = 'mailto:' + AUTHOR_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(fullText);
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        try { a.click(); } catch (e) { /* ignore */ }
-        document.body.removeChild(a);
-        copyText();
-        openedMailApp = true;
+      let opened = false;
+      if (nativeBridge && typeof nativeBridge.openUrl === 'function') {
+        try { nativeBridge.openUrl(issueUrl); opened = true; } catch (e) { opened = false; }
       }
+      if (!opened) {
+        try { opened = !!window.open(issueUrl, '_blank'); } catch (e) { opened = false; }
+      }
+      if (!opened) window.location.href = issueUrl;
+      copyText();
 
       messageText.value = '';
       updateCount();
       closeMessage();
-      toast(openedMailApp
-        ? '正在打开邮件应用发送留言'
-        : '已复制留言，请在打开的 QQ 邮箱中粘贴发送');
+      toast('已打开 GitHub 留言页，登录后发布即可');
     });
     $('#custom-list').addEventListener('click', function (e) {
       const btn = e.target.closest('[data-remove]');
@@ -1017,10 +1085,7 @@
     });
     audio.addEventListener('error', function () {
       if (!audio.src && !state.hls) return;
-      state.isPlaying = false;
-      renderPlayState();
-      setBuffer('这个流打不开，试试其它电台', true);
-      if (state.current) markInvalid(state.current);
+      failCurrentLine(state.playToken);
     });
 
     let touchY = null;

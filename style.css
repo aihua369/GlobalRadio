@@ -116,6 +116,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   gap: 12px; margin-top: 12px;
 }
 .message-count { font-size: 11px; color: var(--muted); }
+.message-hint { margin: 9px 0 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
 
 .source-note {
   font-size: 10.5px; color: var(--muted); line-height: 1.5;
