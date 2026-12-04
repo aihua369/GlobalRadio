@@ -33,6 +33,7 @@ COOLTV = "https://cooltv.top/radio_public.json"
 # National / central stations. Only HLS feeds that passed a live probe on
 # 2026-12-04. Tokenised satellitepull URLs are deliberately excluded (IP-bound).
 # The app only plays HLS/DASH now, so every entry here is an .m3u8 stream.
+# CRI 的 5 条 sk.cri.cn 源（905/am846/hyhq/nhzs/hxfh）均已实测可播。
 NATIONAL = [
     ("中国之声", "http://ngcdn001.cnr.cn/live/zgzs/index.m3u8"),
     ("经济之声", "https://ngcdn001.cnr.cn/live/jjzs/index.m3u8"),
@@ -41,6 +42,10 @@ NATIONAL = [
     ("乡村之声", "https://ngcdn001.cnr.cn/live/xczs/index.m3u8"),
     ("老年之声", "https://ngcdn001.cnr.cn/live/lnzs/index.m3u8"),
     ("环球资讯广播", "https://sk.cri.cn/905.m3u8"),
+    ("CRI 英语资讯广播", "https://sk.cri.cn/am846.m3u8"),
+    ("CRI 中文环球广播", "https://sk.cri.cn/hyhq.m3u8"),
+    ("CRI 南海之声", "https://sk.cri.cn/nhzs.m3u8"),
+    ("CRI 世界华声", "https://sk.cri.cn/hxfh.m3u8"),
     ("CCTV-1 伴音", "https://piccpndali.v.myalicdn.com/audio/cctv1_2.m3u8"),
     ("CCTV-4 伴音", "https://piccpndali.v.myalicdn.com/audio/cctv4_2.m3u8"),
     ("CCTV-9 伴音", "https://piccpndali.v.myalicdn.com/audio/cctv9_2.m3u8"),
@@ -341,6 +346,27 @@ def main():
     }
     log.append("源计数: " + ", ".join("%s %d" % kv for kv in counts.items()))
     log.append("合并后电台数: %d" % len(stations))
+
+    # Drop stations whose primary stream is the same as another (host+path,
+    # ignoring http/https and query). Highest priority (national/own) wins,
+    # so curated CRI/CNR entries stay instead of Radio Browser duplicates.
+    def stream_key(url):
+        try:
+            from urllib.parse import urlparse
+            p = urlparse(url)
+            return (p.hostname or "").lower() + p.path.rstrip("/")
+        except Exception:
+            return str(url).lower()
+
+    seen_streams = {}
+    for key in sorted(stations, key=lambda k: (stations[k]["priority"], k)):
+        primary = stations[key]["urls"][0] if stations[key].get("urls") else ""
+        sk = stream_key(primary)
+        if sk and sk in seen_streams:
+            del stations[key]
+        elif sk:
+            seen_streams[sk] = key
+    log.append("按播放源去重后电台数: %d" % len(stations))
 
     if not stations:
         log.append("没有任何数据源，保留上一轮文件")
