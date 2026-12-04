@@ -33,6 +33,14 @@ def main():
         raise SystemExit("probe report/station count mismatch: %d vs %d" %
                          (len(results), len(data["stations"])))
 
+    # Stations the user confirmed unplayable on a real phone (screenshots).
+    # Force-remove by name substring regardless of probe result.
+    FORCE_DROP = [
+        "格莱美音乐台", "民谣", "蓝调", "天籁之音", "舞迷心窍",
+        "榆林交通文艺广播", "怀旧音乐广播", "80后音悦台",
+        "心灵音乐馆", "动感音悦台", "AsiaFM",
+    ]
+
     kept = []
     removed_stations = []
     removed_lines = []
@@ -40,6 +48,11 @@ def main():
         name = st["name"]
         alive = [r for r in res["lines"] if r.get("ok")]
         dead = [r for r in res["lines"] if not r.get("ok")]
+        if any(k in name for k in FORCE_DROP):
+            for r in res["lines"]:
+                if r not in dead:
+                    dead.append(r)
+            alive = []
         if not alive:
             removed_stations.append((name, st.get("group", "其它"),
                                      [(r["url"], r["reason"]) for r in dead]))

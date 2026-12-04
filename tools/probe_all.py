@@ -52,53 +52,75 @@ def first_media_line(text):
     return ""
 
 
+def segment_format(body):
+    """Identify the media segment container.
+
+    hls.js in Android WebView can only play MPEG-TS (0x47 sync byte) or
+    fragmented MP4 (ftyp box) segments. Bare MP3 (ID3 / 0xFFFB) or bare AAC
+    (0xFFF1 ADTS) wrapped in an m3u8 LOOKS fetchable but FAILS on phones - this
+    was the root cause of stations showing "暂时无法播放" in the app.
+    """
+    if len(body) < 16:
+        return "too_small"
+    if body[0] == 0x47:
+        return "ts"
+    if len(body) >= 8 and body[4:8] == b"ftyp":
+        return "fmp4"
+    if body[:3] == b"ID3" or (body[0] == 0xFF and (body[1] & 0xE0) == 0xE0):
+        return "bare_mp3"
+    if body[0] == 0xFF and (body[1] & 0xF0) == 0xF0:
+        return "bare_aac"
+    return "unknown"
+
+
+def resolve_media_playlist(url, referer, depth=0):
+    """Follow master/variant playlists down to a media playlist; return its
+    first segment URL. Handles nested masters (e.g. hndt.com uses 2 levels)."""
+    if depth > 4:
+        return "", "too_many_levels"
+    code, body = fetch(url, referer)
+    if code not in (200, 206):
+        return "", "playlist_http_%d" % code
+    text = body.decode("utf-8", "replace").lstrip("\ufeff \t\r\n")
+
+    if "<MPD" in text or "<mpd" in text:
+        if "<BaseURL" in text or "Representation" in text or ".m4s" in text:
+            return "", "dash_ok"
+        return "", "dash_no_media"
+
+    if not text.startswith("#EXTM3U"):
+        return "", "not_m3u8"
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    media = first_media_line(text)
+    if not media:
+        return "", "m3u8_no_media"
+    seg_url = urllib.parse.urljoin(url, media)
+    is_master = any(l.startswith("#EXT-X-STREAM-INF") for l in lines) or \
+        ".m3u8" in media.lower()
+    if is_master:
+        return resolve_media_playlist(seg_url, referer, depth + 1)
+    return seg_url, "ok"
+
+
 def probe_line(url):
     """Return (ok, reason) for one stream URL."""
     try:
         host = urllib.parse.urlparse(url).netloc
         referer = "https://" + host + "/"
-        code, body = fetch(url, referer)
-        if code not in (200, 206):
-            return False, "playlist_http_%d" % code
-        text = body.decode("utf-8", "replace").lstrip("\ufeff \t\r\n")
+        seg_url, why = resolve_media_playlist(url, referer)
+        if why == "dash_ok":
+            return True, "dash_ok"
+        if why != "ok":
+            return False, why
 
-        # DASH: check for MPD structure
-        if "<MPD" in text or "<mpd" in text:
-            if "<BaseURL" in text or "Representation" in text or ".m4s" in text:
-                return True, "dash_ok"
-            return False, "dash_no_media"
-
-        if not text.startswith("#EXTM3U"):
-            return False, "not_m3u8"
-
-        lines = [l.strip() for l in text.splitlines() if l.strip()]
-        is_master = any(l.startswith("#EXT-X-STREAM-INF") for l in lines)
-        media = first_media_line(text)
-        if not media:
-            return False, "m3u8_no_media"
-
-        seg_url = urllib.parse.urljoin(url, media)
-
-        # Master playlist: resolve one variant to its media playlist first.
-        if is_master or ".m3u8" in media.lower():
-            code2, body2 = fetch(seg_url, referer)
-            if code2 not in (200, 206):
-                return False, "variant_http_%d" % code2
-            text2 = body2.decode("utf-8", "replace").lstrip("\ufeff \t\r\n")
-            if not text2.startswith("#EXTM3U"):
-                return False, "variant_not_m3u8"
-            media2 = first_media_line(text2)
-            if not media2:
-                return False, "variant_no_media"
-            seg_url = urllib.parse.urljoin(seg_url, media2)
-
-        # Download the first real media segment (2 KB is enough).
-        code3, body3 = fetch(seg_url, referer, "bytes=0-2047")
+        # Download the first real media segment and inspect its container.
+        code3, body3 = fetch(seg_url, referer, "bytes=0-4095")
         if code3 not in (200, 206):
             return False, "segment_http_%d" % code3
-        if len(body3) < 128:
-            return False, "segment_too_small"
-        return True, "ok"
+        fmt = segment_format(body3)
+        if fmt in ("ts", "fmp4"):
+            return True, fmt
+        return False, "segment_" + fmt
     except Exception as exc:
         name = type(exc).__name__
         detail = str(exc)[:80].replace('"', "'")
