@@ -1,7 +1,9 @@
-# 爱华电台 · 在线列表版 v2.6.0
+# 爱华电台 · 在线列表版 v2.7.0
 
-一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（660 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
+一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（635 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v2.7.0 更新**：对全部 684 条播放线路做深度探活（验证 m3u8 内容 + 实际下载首个分片，失败项三轮复测确认），永久删除 **25 个不可播电台 + 30 条失效线路**并加入黑名单（每日自动清洗不会再补回）。陕西剔除 2 个失效台保留 14 个，国家台剔除失效的 KBS 保留 16 个。列表精简为 **635 个实测可播台**。
+>
 > **v2.6.0 更新**：新增 4 条国际台 CRI HLS 源（英语资讯/中文环球/南海之声/世界华声），国家台扩充到 **17 个**；清洗脚本增加按播放源去重（国家台优先），电台列表精简为 660 个不重复可播台。
 >
 > **v2.5.0 更新**：按反馈删除全部「音频流」（MP3/AAC 直链）电台——这类源在手机上普遍无法播放。现在列表**只保留 HLS/DASH 源**，清洗脚本、预置快照、缓存读取统一过滤，旧版缓存里的直链也会被自动剔除。国家台从 3 个扩充到 **13 个**：央广中国之声/经济之声/音乐之声/文艺之声/乡村之声/老年之声、国际台环球资讯，以及 CCTV-1/4/9/13/15 伴音、KBS 韩国国际广播。陕西保留 16 个可播 HLS 台。
@@ -34,13 +36,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.6.0>，在 **Assets** 区点 `GlobalRadio-v2.6.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.7.0>，在 **Assets** 区点 `GlobalRadio-v2.7.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v2.6.0/GlobalRadio-v2.6.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v2.7.0/GlobalRadio-v2.7.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.6.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.7.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」

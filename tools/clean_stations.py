@@ -25,6 +25,7 @@ OWN = os.path.join(TOOLS, "my_own_station.json")
 USER_M3U = os.path.join(TOOLS, "user_stations.m3u")
 OUT = os.path.join(ROOT, "radio_clean.json")
 LOG = os.path.join(TOOLS, "clean_log.txt")
+BLACKLIST = os.path.join(TOOLS, "blacklist.json")
 
 RB_HOSTS = ["de1", "de2", "fi1"]
 RB_SEARCH = "https://{}.api.radio-browser.info/json/stations/search"
@@ -367,6 +368,24 @@ def main():
         elif sk:
             seen_streams[sk] = key
     log.append("按播放源去重后电台数: %d" % len(stations))
+
+    # Permanent blacklist: URLs confirmed unplayable by the deep probe are
+    # stored (as host+path keys) so daily auto-clean never re-adds them.
+    blocked = set()
+    if os.path.exists(BLACKLIST):
+        try:
+            with open(BLACKLIST, encoding="utf-8") as f:
+                blocked = set(json.load(f).get("urls", []))
+        except Exception:
+            blocked = set()
+    if blocked:
+        for key in list(stations):
+            lines = [u for u in stations[key]["urls"] if stream_key(u) not in blocked]
+            if lines:
+                stations[key]["urls"] = lines
+            else:
+                del stations[key]
+        log.append("黑名单过滤后电台数: %d" % len(stations))
 
     if not stations:
         log.append("没有任何数据源，保留上一轮文件")
