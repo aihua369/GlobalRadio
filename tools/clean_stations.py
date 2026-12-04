@@ -1,51 +1,113 @@
 #!/usr/bin/env python3
-"""Build radio_clean.json from the cooltv feed plus our own curated stations.
+"""Build radio_clean.json from reliable public sources.
 
-Design (per the 豆包 plan):
-  * fetch cooltv once, normalise every station to {name, group, urls:[...]}
-  * merge tools/my_own_station.json (own entries win on the same name)
-  * validate a few URLs in parallel and drop entries with no working line
-  * never overwrite the last good file when the source or validation fails
+Sources (in priority order):
+  1. tools/my_own_station.json   - our curated stations (highest priority)
+  2. tools/user_stations.m3u     - user supplied M3U list
+  3. Radio Browser API           - public directory with DIRECT stream URLs
+  4. cooltv feed                 - only direct links, never /api/stream/s/
 
-No third-party packages are required, so this runs in GitHub Actions directly.
+The old cooltv relay (/api/stream/s/...) now returns "Access Denied", so it is
+dropped everywhere. Every station keeps up to 6 fallback lines; a cheap
+parallel liveness probe removes dead stations. No third-party packages needed,
+so this runs directly in GitHub Actions.
 """
 import concurrent.futures
 import datetime
 import json
 import os
-import shutil
-import urllib.error
 import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
-COOLTV = "https://cooltv.top/radio_public.json"
-SOURCE = os.path.join(TOOLS, "my_own_station.json")
+OWN = os.path.join(TOOLS, "my_own_station.json")
+USER_M3U = os.path.join(TOOLS, "user_stations.m3u")
 OUT = os.path.join(ROOT, "radio_clean.json")
 LOG = os.path.join(TOOLS, "clean_log.txt")
 
-MAX_LINES = 6
-VALIDATE_MAX = 3
-TIMEOUT = 6
-WORKERS = 28
-MIN_STATIONS = 200
+RB_HOSTS = ["de1", "de2", "fi1"]
+RB_SEARCH = "https://{}.api.radio-browser.info/json/stations/search"
+COOLTV = "https://cooltv.top/radio_public.json"
 
-# Stable official lines for stations whose cooltv feed is IP-bound.
-OFFICIAL_LINE = {
-    "陕西音乐广播": "http://radio.snrtv.com/audio/music/index.m3u8",
-    "陕西经济广播": "http://radio.snrtv.com/audio/encnomy/index.m3u8",
-    "陕西交通广播": "http://radio.snrtv.com/audio/traffic/index.m3u8",
-    "陕西农村广播": "http://radio.snrtv.com/audio/country/index.m3u8",
-    "陕西新闻广播": "http://radio.snrtv.com/audio/news/index.m3u8",
-}
+MAX_LINES = 6
+TIMEOUT = 7
+WORKERS = 48
+MIN_STATIONS = 200
 
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
 
+# Radio Browser stores Chinese provinces in Wade-Giles / pinyin. Map them back
+# to the Chinese labels the app uses for grouping.
+STATE_CN = {
+    "Shensi": "陕西", "shensi": "陕西", "Shanxi": "山西", "Shansi": "山西", "shansi": "山西",
+    "Kiangsu": "江苏", "Jiangsu": "江苏", "Jiangsu Sheng": "江苏", "Kiangsu Sheng": "江苏",
+    "Shantung": "山东", "Hopei": "河北", "hopei": "河北", "Hebei": "河北",
+    "Honan": "河南", "honan": "河南", "Henan Sheng": "河南",
+    "Chekiang": "浙江", "chekiang": "浙江", "Zhejiang": "浙江", "Zhejiang Sheng": "浙江",
+    "Szechuan": "四川", "Sichuan": "四川", "Kwangtung": "广东", "Guangdong": "广东",
+    "Guangzhou": "广东", "Liaoning": "辽宁", "Anhwei": "安徽", "Anhui": "安徽",
+    "Sinkiang": "新疆", "Kansu": "甘肃", "kansu": "甘肃", "Gansu": "甘肃",
+    "Hunan": "湖南", "hunan": "湖南", "Hupei": "湖北", "hupei": "湖北", "Hubei": "湖北",
+    "Kiangsi": "江西", "Jiangxi": "江西", "Fukien": "福建", "Fujian": "福建",
+    "Kirin": "吉林", "jilin": "吉林", "Kwangsi": "广西", "kwangsi": "广西",
+    "Guangxi Zhuangzu Zizhiqu": "广西", "Heilungkiang": "黑龙江", "Heilongjiang": "黑龙江",
+    "Yunnan": "云南", "yunnan": "云南", "Kweichow": "贵州", "Guizhou": "贵州",
+    "Ningsia": "宁夏", "Ningxia": "宁夏", "Qinghai": "青海", "Tsinghai": "青海",
+    "Tibet": "西藏", "xizang": "西藏", "Xizang": "西藏", "Inner Mongolia": "内蒙古",
+    "Beijing": "北京", "Shanghai": "上海", "Tientsin": "天津", "Tianjin": "天津",
+    "Chungking": "重庆", "chongqing": "重庆", "Chongqing": "重庆", "Hainan": "海南",
+    "Hong Kong": "香港", "Taiwan": "台湾", "Taiwan Hongkong": "台湾",
+}
 
-def fetch_json(url, referer="https://cooltv.top/"):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": referer})
-    with urllib.request.urlopen(req, timeout=20) as resp:
+# City -> province, used to group user-supplied stations that have no metadata.
+CITY_CN = {
+    "西安": "陕西", "榆林": "陕西", "渭南": "陕西", "宝鸡": "陕西", "安康": "陕西",
+    "延安": "陕西", "咸阳": "陕西", "铜川": "陕西", "商洛": "陕西", "汉中": "陕西",
+    "南京": "江苏", "苏州": "江苏", "无锡": "江苏", "常州": "江苏", "徐州": "江苏",
+    "南通": "江苏", "盐城": "江苏", "淮安": "江苏", "连云港": "江苏", "泰州": "江苏",
+    "杭州": "浙江", "宁波": "浙江", "温州": "浙江", "嘉兴": "浙江", "金华": "浙江",
+    "台州": "浙江", "丽水": "浙江", "绍兴": "浙江", "湖州": "浙江", "舟山": "浙江",
+    "青岛": "山东", "济南": "山东", "烟台": "山东", "潍坊": "山东", "淄博": "山东",
+    "枣庄": "山东", "临沂": "山东", "滨州": "山东", "东营": "山东", "威海": "山东",
+    "郑州": "河南", "洛阳": "河南", "开封": "河南", "南阳": "河南", "安阳": "河南",
+    "新乡": "河南", "许昌": "河南", "商丘": "河南", "信阳": "河南", "焦作": "河南",
+    "广州": "广东", "深圳": "广东", "佛山": "广东", "顺德": "广东", "韶关": "广东",
+    "珠海": "广东", "东莞": "广东", "中山": "广东", "惠州": "广东", "汕头": "广东",
+    "武汉": "湖北", "宜昌": "湖北", "襄阳": "湖北", "咸宁": "湖北", "十堰": "湖北",
+    "长沙": "湖南", "衡阳": "湖南", "常德": "湖南", "岳阳": "湖南", "郴州": "湖南",
+    "成都": "四川", "绵阳": "四川", "乐山": "四川", "泸州": "四川", "眉山": "四川",
+    "攀枝花": "四川", "德阳": "四川", "宜宾": "四川",
+    "合肥": "安徽", "芜湖": "安徽", "马鞍山": "安徽", "亳州": "安徽", "蚌埠": "安徽",
+    "石家庄": "河北", "唐山": "河北", "邯郸": "河北", "邢台": "河北", "保定": "河北",
+    "沧州": "河北", "张家口": "河北", "承德": "河北", "廊坊": "河北", "衡水": "河北",
+    "太原": "山西", "大同": "山西", "临汾": "山西", "运城": "山西", "长治": "山西",
+    "南昌": "江西", "九江": "江西", "赣州": "江西", "鹰潭": "江西", "宜春": "江西",
+    "福州": "福建", "厦门": "福建", "泉州": "福建", "平潭": "福建", "莆田": "福建",
+    "昆明": "云南", "大理": "云南", "曲靖": "云南",
+    "贵阳": "贵州", "遵义": "贵州", "毕节": "贵州",
+    "沈阳": "辽宁", "大连": "辽宁", "抚顺": "辽宁", "营口": "辽宁", "锦州": "辽宁",
+    "长春": "吉林", "吉林市": "吉林", "延边": "吉林",
+    "哈尔滨": "黑龙江", "大庆": "黑龙江", "牡丹江": "黑龙江",
+    "南宁": "广西", "桂林": "广西", "北海": "广西", "钦州": "广西", "贵港": "广西",
+    "海口": "海南", "三亚": "海南", "兰州": "甘肃", "银川": "宁夏", "西宁": "青海",
+    "乌鲁木齐": "新疆", "克拉玛依": "新疆", "喀什": "新疆", "和田": "新疆", "沙湾": "新疆",
+    "呼和浩特": "内蒙古", "包头": "内蒙古", "乌海": "内蒙古", "赤峰": "内蒙古",
+    "拉萨": "西藏", "重庆": "重庆", "北京": "北京", "上海": "上海", "天津": "天津",
+}
+
+PROVINCES = ["陕西", "山西", "江苏", "山东", "河北", "河南", "浙江", "四川", "广东",
+             "辽宁", "安徽", "新疆", "甘肃", "湖南", "湖北", "江西", "福建", "吉林",
+             "广西", "黑龙江", "云南", "贵州", "宁夏", "青海", "西藏", "内蒙古",
+             "北京", "上海", "天津", "重庆", "海南", "香港", "台湾"]
+
+
+def fetch_json(url, referer=None, timeout=25):
+    headers = {"User-Agent": UA, "Accept": "application/json"}
+    if referer:
+        headers["Referer"] = referer
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
 
 
@@ -58,41 +120,144 @@ def normalise(raw):
     return u if u.lower().startswith(("http://", "https://")) else ""
 
 
-def collect_lines(raw, name):
-    parts = str(raw or "").split(";")
-    lines = []
-
-    def push(value):
-        u = normalise(value)
-        if u and u not in lines and len(lines) < MAX_LINES:
-            lines.append(u)
-
-    if OFFICIAL_LINE.get(name):
-        push(OFFICIAL_LINE[name])
-    for part in parts:
-        u = normalise(part)
-        if u and "satellitepull.cnr.cn" not in u and "/api/stream/s/" not in u:
-            push(u)
-    for part in parts:
-        if "/api/stream/s/" in normalise(part):
-            push(part)
-    for part in parts:
-        if "satellitepull.cnr.cn" in normalise(part):
-            push(part)
-    return lines
+def is_dead_relay(url):
+    """cooltv's relay and satellitepull token URLs are all dead / IP-bound."""
+    u = url.lower()
+    return "/api/stream/s/" in u or "satellitepull.cnr.cn" in u
 
 
 def clean_lines(lines):
     result = []
     for line in lines:
         u = normalise(line)
-        if u and u not in result and len(result) < MAX_LINES:
+        if u and not is_dead_relay(u) and u not in result and len(result) < MAX_LINES:
             result.append(u)
     return result
 
 
+def group_of_name(name):
+    for province in PROVINCES:
+        if province in name:
+            return province
+    for city, province in CITY_CN.items():
+        if city in name:
+            return province
+    return "其它"
+
+
+def key_of(name):
+    return "".join(str(name).lower().split()).replace("（", "(").replace("）", ")")
+
+
+def add_station(stations, name, group, urls, priority):
+    name = str(name or "").strip()
+    if not name or not urls:
+        return
+    key = key_of(name)
+    entry = stations.get(key)
+    if entry is None:
+        stations[key] = {"name": name, "group": group or "其它",
+                         "urls": list(urls), "priority": priority}
+        return
+    # Merge fallback lines. Own/user lists win on group and are placed first.
+    if priority < entry["priority"]:
+        entry["priority"] = priority
+        if group and group != "其它":
+            entry["group"] = group
+        entry["name"] = name
+    elif entry["group"] == "其它" and group and group != "其它":
+        entry["group"] = group
+    for u in urls:
+        if u not in entry["urls"] and len(entry["urls"]) < MAX_LINES:
+            entry["urls"].append(u)
+
+
+def load_own(stations):
+    if not os.path.exists(OWN):
+        return 0
+    count = 0
+    with open(OWN, encoding="utf-8") as f:
+        for item in json.load(f):
+            name = str((item or {}).get("name") or "").strip()
+            urls = clean_lines((item or {}).get("urls") or [])
+            if name and urls:
+                add_station(stations, name, item.get("group") or group_of_name(name), urls, 0)
+                count += 1
+    return count
+
+
+def load_user_m3u(stations):
+    if not os.path.exists(USER_M3U):
+        return 0
+    count = 0
+    with open(USER_M3U, encoding="utf-8-sig", errors="replace") as f:
+        lines = [line.strip() for line in f]
+    for i, line in enumerate(lines):
+        if not line.startswith("#EXTINF:"):
+            continue
+        name = line.split(",", 1)[-1].strip()
+        url = lines[i + 1] if i + 1 < len(lines) else ""
+        urls = clean_lines([url])
+        if name and urls:
+            add_station(stations, name, group_of_name(name), urls, 1)
+            count += 1
+    return count
+
+
+def load_radio_browser(stations):
+    """Radio Browser already checks streams; use its direct url_resolved field."""
+    items = []
+    for host in RB_HOSTS:
+        try:
+            params = urllib.parse.urlencode({
+                "countrycode": "CN", "hidebroken": "true",
+                "limit": "5000", "order": "clickcount", "reverse": "true"
+            })
+            items = fetch_json(RB_SEARCH.format(host) + "?" + params)
+            if isinstance(items, list) and items:
+                break
+        except Exception:
+            continue
+    count = 0
+    for item in items:
+        try:
+            name = str(item.get("name") or "").strip()
+            url = normalise(item.get("url_resolved") or item.get("url"))
+            if not name or not url or is_dead_relay(url):
+                continue
+            state = str(item.get("state") or "").strip()
+            group = STATE_CN.get(state, "") or group_of_name(name)
+            add_station(stations, name, group, [url], 2)
+            count += 1
+        except Exception:
+            continue
+    return count
+
+
+def load_cooltv(stations):
+    """Only direct links from cooltv; the /api/stream/s/ relay is dead."""
+    try:
+        data = fetch_json(COOLTV + "?_net=" + str(int(datetime.datetime.now().timestamp())),
+                          referer="https://cooltv.top/")
+        rows = data.get("data") if isinstance(data, dict) else None
+    except Exception:
+        return 0
+    count = 0
+    for item in rows or []:
+        try:
+            name = str((item or {}).get("name") or "").strip()
+            urls = clean_lines(str(item.get("stream_url") or "").split(";"))
+            if name and urls:
+                group = str(item.get("location") or "").strip() or group_of_name(name)
+                add_station(stations, name, group, urls, 3)
+                count += 1
+        except Exception:
+            continue
+    return count
+
+
 def check_url(url):
-    """Cheap liveness probe: 2 KB range request, no full stream download."""
+    """Cheap liveness probe: read at most 4 KB, no full stream download."""
     try:
         host = urllib.parse.urlparse(url).netloc
         req = urllib.request.Request(url, headers={
@@ -102,16 +267,12 @@ def check_url(url):
         })
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
             code = getattr(resp, "status", resp.getcode())
-            ctype = resp.headers.get("Content-Type", "") or ""
+            ctype = (resp.headers.get("Content-Type") or "").lower()
             head = resp.read(4096)
         if code not in (200, 206):
             return False
-        if "text/html" in ctype.lower() and not head.lstrip().startswith(b"#EXTM3U"):
+        if "text/html" in ctype and not head.lstrip().startswith(b"#EXTM3U"):
             return False
-        if url.lower().split("?")[0].endswith(".m3u8"):
-            if head.lstrip().startswith(b"#EXTM3U"):
-                return True
-            return "mpegurl" in ctype.lower() or "octet-stream" in ctype.lower()
         return True
     except Exception:
         return False
@@ -128,82 +289,44 @@ def write_log(lines):
 def main():
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     log = ["radio_clean 生成时间: " + stamp]
+    stations = {}
 
-    # 1) always try the remote feed
-    try:
-        feed = fetch_json(COOLTV + "?_net=" + str(int(datetime.datetime.now().timestamp())))
-        if not isinstance(feed, dict) or not isinstance(feed.get("data"), list):
-            raise ValueError("cooltv 数据格式不对")
-    except Exception as exc:
-        log.append("拉取 cooltv 失败: %r; 保留上一轮文件" % (exc,))
+    counts = {
+        "自有电台": load_own(stations),
+        "用户列表": load_user_m3u(stations),
+        "Radio Browser": load_radio_browser(stations),
+        "cooltv直链": load_cooltv(stations),
+    }
+    log.append("源计数: " + ", ".join("%s %d" % kv for kv in counts.items()))
+    log.append("合并后电台数: %d" % len(stations))
+
+    if not stations:
+        log.append("没有任何数据源，保留上一轮文件")
         write_log(log)
         print(log[-1])
         return 0
 
-    stations = {}
-    for item in feed["data"]:
-        try:
-            if not isinstance(item, dict):
-                continue
-            name = str(item.get("name") or "").strip()
-            if not name:
-                continue
-            group = str(item.get("location") or "").strip() or "其它"
-            urls = collect_lines(item.get("stream_url") or "", name)
-            if urls:
-                stations[name] = {"name": name, "group": group, "urls": urls}
-        except Exception:
-            continue
-
-    # 2) own stations override and extend the list
-    if os.path.exists(SOURCE):
-        try:
-            with open(SOURCE, encoding="utf-8") as f:
-                own = json.load(f)
-            for item in own:
-                name = str(item.get("name") or "").strip()
-                if not name:
-                    continue
-                urls = clean_lines(item.get("urls") or [])
-                if not urls:
-                    continue
-                stations[name] = {
-                    "name": name,
-                    "group": str(item.get("group") or "其它").strip(),
-                    "urls": urls,
-                }
-        except Exception as exc:
-            log.append("读取自有电台失败: %r" % (exc,))
-
-    log.append("合并后电台数: %d" % len(stations))
-
-    # 3) parallel liveness probe (first few lines only)
-    candidates = []
-    for station in stations.values():
-        for index, url in enumerate(station["urls"][:VALIDATE_MAX]):
-            candidates.append((station["name"], index, url))
-
-    results = {}
+    # Probe the primary line of every station in parallel. Remaining lines are
+    # kept as fallbacks; the app switches automatically if one fails.
+    names = list(stations.keys())
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        future_map = {pool.submit(check_url, url): (name, index)
-                      for name, index, url in candidates}
-        for future in concurrent.futures.as_completed(future_map):
-            name, index = future_map[future]
+        futures = {pool.submit(check_url, stations[n]["urls"][0]): n for n in names}
+        alive = {}
+        for future in concurrent.futures.as_completed(futures):
+            n = futures[future]
             try:
-                results[(name, index)] = future.result()
+                alive[n] = future.result()
             except Exception:
-                results[(name, index)] = False
+                alive[n] = False
 
     cleaned = []
     removed = []
-    for station in stations.values():
-        name = station["name"]
-        working = [url for index, url in enumerate(station["urls"])
-                   if index >= VALIDATE_MAX or results.get((name, index))]
-        if not working:
-            removed.append(name + " [" + station["urls"][0] + "]")
+    for n in names:
+        station = stations[n]
+        if not alive.get(n):
+            removed.append(station["name"] + " [" + station["urls"][0] + "]")
             continue
-        station["urls"] = working[:MAX_LINES]
+        station.pop("priority", None)
         cleaned.append(station)
 
     log.append("剔除无可用线路电台数: %d" % len(removed))
@@ -217,17 +340,14 @@ def main():
         print(log[-1])
         return 0
 
-    payload = {
-        "update_time": stamp,
-        "count": len(cleaned),
-        "stations": cleaned,
-    }
+    payload = {"update_time": stamp, "count": len(cleaned), "stations": cleaned}
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp, OUT)
     write_log(log)
-    print("radio_clean.json: %d stations, log: %s" % (len(cleaned), LOG))
+    print("radio_clean.json: %d stations (from %d); log: %s" %
+          (len(cleaned), len(stations), LOG))
     return 0
 
 

@@ -230,19 +230,19 @@ public class MainActivity extends Activity {
                 corsHeaders(), new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
     }
 
-    /** Transparent proxy for media requests initiated by hls.js / dash.js /
-     *  <audio>. Many CNR streams lock CORS to their own site, which blocks the
-     *  WebView origin. Fetching natively and re-serving with wildcard CORS makes
-     *  them playable. The body is streamed through (never buffered) so live
-     *  radio and large streams stay responsive. */
+    /** Transparent proxy for HLS/DASH requests initiated by hls.js / dash.js.
+     *  Only manifest and segment URLs go through here: plain MP3/AAC streams
+     *  are left to the WebView's native <audio> loader, which handles infinite
+     *  live streams far more reliably than a intercepted response stream. */
     private WebResourceResponse proxyMedia(WebResourceRequest request) {
         Uri uri = request == null ? null : request.getUrl();
         if (uri == null) return null;
         String scheme = uri.getScheme();
         if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) return null;
         String url = uri.toString();
-        // Only media-ish requests; skip scripts/images/other origins we don't own.
-        if (!isMediaUrl(url)) return null;
+        // Direct audio streams must NOT be proxied - the native media player
+        // needs to stream them itself or they never start playing.
+        if (!isHlsSegment(url)) return null;
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
@@ -251,7 +251,14 @@ public class MainActivity extends Activity {
             conn.setRequestMethod("GET");
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36");
-            conn.setRequestProperty("Referer", uri.getScheme() + "://" + uri.getHost() + "/");
+            // A Referer that some hosts reject can break a perfectly good
+            // stream. Only send the ones known to be required.
+            String lower = url.toLowerCase(Locale.US);
+            if (lower.contains("cooltv.top")) {
+                conn.setRequestProperty("Referer", "https://cooltv.top/");
+            } else if (lower.contains("cnr.cn")) {
+                conn.setRequestProperty("Referer", "http://app.cctv.com/");
+            }
             // Forward Range so hls.js byte-range seeks keep working.
             String range = request.getRequestHeaders().get("Range");
             if (range != null && !range.isEmpty()) conn.setRequestProperty("Range", range);
@@ -274,15 +281,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static boolean isMediaUrl(String url) {
+    /** Only HLS manifests/segments and DASH manifests need the CORS proxy.
+     *  MP3/AAC/M4A/OGG/FLAC play natively and must be left alone. */
+    private static boolean isHlsSegment(String url) {
         String u = url.toLowerCase(Locale.US);
         int q = u.indexOf('?');
         if (q > 0) u = u.substring(0, q);
         return u.endsWith(".m3u8") || u.endsWith(".ts") || u.endsWith(".m4s")
-                || u.endsWith(".mpd") || u.endsWith(".mp3") || u.endsWith(".aac")
-                || u.endsWith(".m4a") || u.endsWith(".ogg") || u.endsWith(".flac")
-                || u.endsWith(".m3u") || u.endsWith(".pls") || u.endsWith(".asx")
-                || u.endsWith("._segment") || u.contains(".m3u8?") || u.contains("/live/");
+                || u.endsWith(".mpd") || u.endsWith("._segment");
     }
 
     private static String mediaMime(String url) {
