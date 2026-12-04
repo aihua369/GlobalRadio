@@ -1,9 +1,14 @@
-/* 爱华电台 - 简单版：内置音乐台 + TXT 订阅导入 */
+/* 爱华电台 v2.0 - 动态数据源: cooltv远程 + 缓存 + 兜底 + 置灰 + 刷新 */
 (function () {
   'use strict';
 
   const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
   const DASH_CDN = 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';
+  const COOLTV_DIRECT = 'https://cooltv.top/radio_public.json';
+  const COOLTV_PROXY = './api/radio.json';   // native APK 同源代理, 绕过 CORS
+  const FETCH_TIMEOUT = 6000;
+  const CACHE_KEY = 'gr_station_cache';
+  const INVALID_KEY = 'gr_invalid_urls';
 
   const KIND_LABEL = {
     hls: 'HLS', dash: 'DASH', playlist: '播放列表', direct: '音频流'
@@ -14,7 +19,9 @@
 
   const state = {
     tab: 'stations',
-    group: 'music',
+    group: '全部',
+    source: 'snapshot',           // remote | cache | snapshot | fallback
+    sourceTime: '',
     customs: [],
     favorites: [],
     settings: { theme: 'dark' },
@@ -28,7 +35,9 @@
     sleepTimer: null,
     sleepTick: null,
     sleepEnd: 0,
-    volume: 80
+    volume: 80,
+    invalid: {},                  // url -> true
+    loading: false
   };
 
   /* ── Small helpers ────────────────────────────────────── */
@@ -56,7 +65,7 @@
     el.textContent = message;
     el.classList.add('is-visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('is-visible'); }, 2400);
+    toastTimer = setTimeout(function () { el.classList.remove('is-visible'); }, 2600);
   }
 
   function haptic() {
@@ -94,7 +103,7 @@
     if (!nativeBridge || typeof nativeBridge.onState !== 'function') return;
     try {
       const s = state.current;
-      nativeBridge.onState(s ? s.name : '爱华电台', s ? subOf(s) : '音乐电台', !!state.isPlaying);
+      nativeBridge.onState(s ? s.name : '爱华电台', s ? subOf(s) : '网络电台', !!state.isPlaying);
     } catch (e) { /* bridge may be unavailable during teardown */ }
   }
 
@@ -106,7 +115,7 @@
     stop: function () { pause(); }
   };
 
-  /* ── Stations ─────────────────────────────────────────── */
+  /* ── Stations & data source ───────────────────────────── */
 
   function detectKind(url) {
     const u = String(url || '').split(/[?#]/)[0];
@@ -116,7 +125,7 @@
     return 'direct';
   }
 
-  function makeStation(name, url, custom, group) {
+  function makeStation(name, url, custom, group, valid) {
     const clean = String(url).trim();
     return {
       uuid: (custom ? 'c:' : 'b:') + clean,
@@ -125,21 +134,178 @@
       kind: detectKind(clean),
       hls: detectKind(clean) === 'hls' ? 1 : 0,
       custom: !!custom,
-      group: group || 'music',
+      group: group || '其它',
+      valid: valid !== false,
       favicon: '', tags: [], codec: '', homepage: '', bitrate: 0, votes: 0
     };
   }
 
-  const BUILTIN = (window.AIHUA_STATIONS || []).map(function (item) {
+  const FALLBACK = (window.AIHUA_FALLBACK || []).map(function (item) {
+    return makeStation(item.name, item.url, false, item.group || '国家台');
+  });
+  const SNAPSHOT = (window.AIHUA_STATIONS || []).map(function (item) {
     return makeStation(item.name, item.url, false, item.group);
   });
 
+  let BUILTIN = SNAPSHOT.slice();
+
   function allStations() {
-    return BUILTIN.filter(function (s) { return s.group === state.group; }).concat(state.customs);
+    return BUILTIN.filter(function (s) { return state.group === '全部' || s.group === state.group; })
+      .concat(state.customs);
   }
 
   function subOf(s) {
-    return s.custom ? '我的订阅' : (KIND_LABEL[s.kind] || '音乐电台');
+    if (s.custom) return '我的订阅';
+    if (!s.valid) return '暂时无法播放';
+    if (state.group === '全部' && s.group) return s.group;
+    return KIND_LABEL[s.kind] || '网络电台';
+  }
+
+  /* Parse cooltv JSON. Skip malformed entries; pick first playable direct URL. */
+  function parseCooltv(json) {
+    if (!json || typeof json !== 'object' || !Array.isArray(json.data)) {
+      throw new Error('数据格式不对');
+    }
+    const out = [];
+    const seen = {};
+    json.data.forEach(function (item) {
+      try {
+        if (!item || typeof item !== 'object') return;
+        const name = String(item.name || '').trim();
+        const raw = String(item.stream_url || '');
+        if (!name || !raw) return;
+        let url = '';
+        raw.split(';').forEach(function (part) {
+          if (url) return;
+          const u = part.trim();
+          if (!/^https?:\/\//i.test(u)) return;
+          if (/\/api\/stream\/s\//i.test(u)) return;   // auth proxy, skip
+          url = u;
+        });
+        if (!url || seen[url]) return;
+        seen[url] = true;
+        const group = String(item.location || '').trim() || '其它';
+        out.push(makeStation(name, url, false, group, true));
+      } catch (e) { /* skip single bad entry */ }
+    });
+    if (!out.length) throw new Error('没有可用电台');
+    return out;
+  }
+
+  function applyInvalid(list) {
+    list.forEach(function (s) { if (state.invalid[s.url]) s.valid = false; });
+    return list;
+  }
+
+  function sourceLabel() {
+    const names = { remote: '在线列表', cache: '本地缓存', snapshot: '预置列表', fallback: '应急列表' };
+    const time = state.sourceTime ? ' · ' + state.sourceTime : '';
+    return '来源：' + (names[state.source] || '列表') + time + ' · 第三方聚合，不保证所有电台稳定可用';
+  }
+
+  function renderGroups() {
+    const el = $('#group-tabs');
+    if (!el) return;
+    const groups = ['全部'];
+    BUILTIN.concat(state.customs).forEach(function (s) {
+      if (s.group && groups.indexOf(s.group) < 0) groups.push(s.group);
+    });
+    if (groups.indexOf(state.group) < 0) state.group = '全部';
+    el.innerHTML = groups.map(function (g) {
+      return '<button class="group-tab' + (g === state.group ? ' is-active' : '') +
+        '" data-group="' + esc(g) + '" type="button">' + esc(g) + '</button>';
+    }).join('');
+  }
+
+  function setLoading(on) {
+    state.loading = on;
+    const btn = $('#btn-refresh');
+    if (btn) {
+      btn.disabled = on;
+      btn.classList.toggle('is-loading', on);
+    }
+    const note = $('#source-note');
+    if (note) note.textContent = on ? '正在获取最新列表…' : sourceLabel();
+  }
+
+  async function fetchWithTimeout(url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, FETCH_TIMEOUT);
+    try {
+      const resp = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return await resp.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* Priority: remote -> localStorage cache -> snapshot -> 5 CNR fallback */
+  async function loadStations(manual) {
+    if (state.loading) return;
+    setLoading(true);
+    let loaded = false;
+
+    // 1) remote feed
+    const urls = nativeBridge ? [COOLTV_PROXY, COOLTV_DIRECT] : [COOLTV_DIRECT];
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const json = await fetchWithTimeout(urls[i]);
+        const list = parseCooltv(json);
+        BUILTIN = applyInvalid(list);
+        state.source = 'remote';
+        state.sourceTime = json.update_time ? String(json.update_time).slice(5, 16) : '';
+        save(CACHE_KEY, { time: state.sourceTime, stations: list.map(function (s) {
+          return { name: s.name, url: s.url, group: s.group };
+        }) });
+        loaded = true;
+        if (manual) toast('列表已更新 · ' + list.length + ' 个电台');
+        break;
+      } catch (e) { /* try next / fall through */ }
+    }
+
+    // 2) cached list
+    if (!loaded) {
+      const cached = load(CACHE_KEY, null);
+      if (cached && Array.isArray(cached.stations) && cached.stations.length) {
+        BUILTIN = applyInvalid(cached.stations.map(function (x) {
+          return makeStation(x.name, x.url, false, x.group);
+        }));
+        state.source = 'cache';
+        state.sourceTime = cached.time || '';
+        loaded = true;
+        if (manual) toast('网络不可用，已显示本地缓存');
+      }
+    }
+
+    // 3) preloaded snapshot
+    if (!loaded && SNAPSHOT.length) {
+      BUILTIN = applyInvalid(SNAPSHOT.slice());
+      state.source = 'snapshot';
+      state.sourceTime = '';
+      loaded = true;
+    }
+
+    // 4) minimal CNR fallback
+    if (!loaded) {
+      BUILTIN = FALLBACK.slice();
+      state.source = 'fallback';
+      state.sourceTime = '';
+    }
+
+    setLoading(false);
+    renderGroups();
+    refreshLists();
+  }
+
+  function markInvalid(s) {
+    if (!s || s.custom) return;
+    if (!s.valid) return;
+    s.valid = false;
+    state.invalid[s.url] = true;
+    save(INVALID_KEY, state.invalid);
+    refreshLists();
+    toast('该电台暂时无法播放');
   }
 
   function isFav(uuid) {
@@ -173,7 +339,9 @@
   function stationCard(s, index, source) {
     const playing = state.current && state.current.uuid === s.uuid;
     const fav = isFav(s.uuid);
-    return '<div class="station' + (playing ? ' is-playing' : '') + '" data-index="' + index + '" data-source="' + source + '">' +
+    const bad = !s.valid;
+    return '<div class="station' + (playing ? ' is-playing' : '') + (bad ? ' is-invalid' : '') +
+      '" data-index="' + index + '" data-source="' + source + '">' +
       '<div class="art art-sm">' + artInner(s) + '</div>' +
       '<div class="station-body">' +
         '<span class="station-name">' + esc(s.name) + '</span>' +
@@ -183,7 +351,7 @@
         '<button class="icon-btn' + (fav ? ' is-fav' : '') + '" data-action="fav" aria-label="收藏">' +
           '<svg class="' + (fav ? 'is-solid' : '') + '"><use href="#i-heart"/></svg></button>' +
         '<button class="icon-btn" data-action="play" aria-label="播放">' +
-          '<svg class="is-solid"><use href="#i-play"/></svg></button>' +
+          '<svg class="is-solid"><use href="#i-' + (bad ? 'x' : 'play') + '"/></svg></button>' +
       '</div>' +
     '</div>';
   }
@@ -197,13 +365,18 @@
     el.innerHTML = list.map(function (s, i) { return stationCard(s, i, source); }).join('');
   }
 
-  function renderStations() {
+  function filteredStations() {
     const q = state.query.trim().toLowerCase();
-    const list = q
-      ? allStations().filter(function (s) { return s.name.toLowerCase().indexOf(q) >= 0; })
-      : allStations();
-    $('#station-title').textContent = state.group === 'national' ? '国家台' : '音乐台';
+    const list = allStations();
+    return q ? list.filter(function (s) { return s.name.toLowerCase().indexOf(q) >= 0; }) : list;
+  }
+
+  function renderStations() {
+    const list = filteredStations();
+    $('#station-title').textContent = state.group === '全部' ? '全部电台' : state.group;
     $('#station-count').textContent = list.length + ' 个电台';
+    const note = $('#source-note');
+    if (note && !state.loading) note.textContent = sourceLabel();
     renderList($('#station-list'), list, 'stations', '没有找到电台', '换个关键词试试');
   }
 
@@ -219,10 +392,7 @@
   }
 
   function listFor(source) {
-    if (source === 'stations') {
-      const q = state.query.trim().toLowerCase();
-      return q ? allStations().filter(function (s) { return s.name.toLowerCase().indexOf(q) >= 0; }) : allStations();
-    }
+    if (source === 'stations') return filteredStations();
     if (source === 'favorites') return state.favorites;
     return [];
   }
@@ -239,8 +409,6 @@
     } catch (e) { return '导入电台'; }
   }
 
-  // Each non-empty line: URL | 名称,URL | 名称;URL | 名称|URL | 名称 URL
-  // Standard M3U: #EXTINF:-1,名称 followed by a URL line.
   function parseSubscriptionText(text) {
     const lines = String(text || '').split(/\r?\n/);
     const out = [];
@@ -277,12 +445,13 @@
     entries.forEach(function (entry) {
       if (existing[entry.url]) { skipped++; return; }
       existing[entry.url] = true;
-      state.customs.unshift(makeStation(entry.name, entry.url, true));
+      state.customs.unshift(makeStation(entry.name, entry.url, true, '我的订阅'));
       added++;
     });
     if (added) {
       save('gr_customs', state.customs);
       renderCustoms();
+      renderGroups();
       refreshLists();
       haptic();
     }
@@ -313,6 +482,7 @@
     save('gr_customs', state.customs);
     save('gr_favorites', state.favorites);
     renderCustoms();
+    renderGroups();
     refreshLists();
     toast('已删除该直播源');
   }
@@ -358,7 +528,10 @@
       state.hls.loadSource(url);
       state.hls.attachMedia(audio);
       state.hls.on(window.Hls.Events.ERROR, function (_evt, data) {
-        if (data && data.fatal) setBuffer('这个直播流暂时无法播放', true);
+        if (data && data.fatal) {
+          if (state.current && state.current.url === url) markInvalid(state.current);
+          setBuffer('这个直播流暂时无法播放', true);
+        }
       });
     } else {
       audio.src = url;
@@ -469,6 +642,7 @@
 
   async function playStation(s, list, index) {
     if (!s || !s.url) { toast('这个电台没有可用的直播地址'); return; }
+    if (!s.valid) { toast('该电台暂时无法播放，换个台试试'); return; }
     state.queue = (list && list.length) ? list : [s];
     state.queueIndex = index >= 0 ? index : 0;
     state.current = s;
@@ -502,6 +676,7 @@
       const msg = (e && e.message) ? e.message : '';
       setBuffer(msg ? ('无法播放：' + msg) : '无法播放：流地址失效或被浏览器拦截', true);
       toast('这个电台暂时播不了，换一台试试');
+      markInvalid(s);
     }
   }
 
@@ -612,6 +787,8 @@
       renderStations();
     });
 
+    $('#btn-refresh').addEventListener('click', function () { loadStations(true); });
+
     const search = $('#station-search');
     search.addEventListener('input', function () {
       state.query = this.value;
@@ -661,7 +838,6 @@
       applyTheme();
     });
 
-    // Import: clipboard / TXT file
     const fileInput = $('#custom-file');
     const importSheet = $('#import-sheet');
     $('#btn-import').addEventListener('click', function () { importSheet.classList.add('is-open'); });
@@ -705,6 +881,7 @@
       state.isPlaying = false;
       renderPlayState();
       setBuffer('这个流打不开，试试其它电台', true);
+      if (state.current) markInvalid(state.current);
     });
 
     let touchY = null;
@@ -736,11 +913,13 @@
     state.customs = load('gr_customs', []);
     if (!Array.isArray(state.customs)) state.customs = [];
     state.customs = state.customs.filter(function (c) { return c && c.url; }).map(function (c) {
-      return makeStation(c.name, c.url, true);
+      return makeStation(c.name, c.url, true, '我的订阅');
     });
     state.favorites = load('gr_favorites', []);
     if (!Array.isArray(state.favorites)) state.favorites = [];
     state.settings = Object.assign({ theme: 'dark' }, load('gr_settings', {}));
+    state.invalid = load(INVALID_KEY, {});
+    if (!state.invalid || typeof state.invalid !== 'object') state.invalid = {};
     const vol = Number(load('gr_volume', 80));
     state.volume = isNaN(vol) ? 80 : Math.min(100, Math.max(0, vol));
 
@@ -751,11 +930,13 @@
     $('#audio').volume = state.volume / 100;
     updateTimerLabel();
     renderCustoms();
+    renderGroups();
     refreshLists();
     renderPlayState();
     reportNativeState();
     switchTab('stations');
     registerServiceWorker();
+    loadStations(false);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

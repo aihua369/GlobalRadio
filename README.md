@@ -1,29 +1,40 @@
-# 爱华电台 · 简单版
+# 爱华电台 · 在线列表版 v2.0.0
 
-一个**手机优先**的极简网络收音机 App。内置 259 个音乐台 + 46 个国家台，打开即听；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需构建、无需申请 API Key。
+一个**手机优先**的网络收音机 App。电台列表启动时从 cooltv 在线拉取（1676 个可播台 / 37 个分组），带本地缓存和 5 条央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v2.0.0 更新（大改）**：数据源从内置静态列表改为**在线动态列表**。启动自动拉取 cooltv（`radio_public.json`，6 秒超时），成功则渲染并缓存，失败则用缓存 → 预置快照 → 5 条央广兜底逐级降级；新增分组切换（全部/国家台/各省/港澳台）、顶部【刷新列表】按钮；播放失败的电台自动置灰并提示。原来的 305 个内置台已全部移除。
+>
 > **v1.3.1 更新**：设置页「关于」区新增作者署名「作者：爱华 QQ 498825173」。
 >
-> **v1.3.0 更新**：电台页顶部新增「音乐台 / 国家台」分类切换；国家台来自 cooltv.top，含音乐之声、经典音乐广播、中国之声、经济之声、环球资讯、华语环球、中国交通及各 CCTV 伴音；批量探测后删除 7 个失效音乐台。
->
-> **v1.2.0 更新**：改为简单版 —— 去掉在线电台库、国家/省份分类和搜索，首页只保留内置音乐台；设置里只有「从剪贴板导入」和「从 .txt 文件导入」两种方式；底部导航精简为「电台 / 收藏 / 设置」三页。
+> **v1.3.0 更新**：新增「音乐台 / 国家台」分类切换；批量探测后删除 7 个失效音乐台。
 
 ## 下载 Android APK
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v1.3.1>，在 **Assets** 区点 `GlobalRadio-v1.3.1.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.0.0>，在 **Assets** 区点 `GlobalRadio-v2.0.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v1.3.1/GlobalRadio-v1.3.1.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v2.0.0/GlobalRadio-v2.0.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v1.3.1.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.0.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」
 - 自签名包（非应用商店分发），系统提示「未知开发者」选继续即可
 - 从旧版覆盖安装即可升级，包名 `com.aihua369.globalradio` 未变
+
+## 数据源与启动逻辑
+
+1. **在线**：APK 通过原生同源代理请求 `https://cooltv.top/radio_public.json`（该接口没有 CORS 头，网页直连会被浏览器拦，所以 APK 走原生层代理；纯网页版降级到快照）。6 秒超时。
+2. **解析**：只取每条电台 `stream_url` 里第一个可用的直链，跳过 `/api/stream/s/` 鉴权代理；单条格式错误直接跳过，不崩溃。
+3. **缓存**：成功后写入 `localStorage`，下次启动先显示缓存、后台再刷新。
+4. **降级**：网络失败 / 超时 / 解析错 → 本地缓存 → 预置快照（`stations.js`）→ 5 条央广应急列表。
+5. **刷新**：搜索栏右侧的刷新按钮可手动重新拉取在线列表。
+6. **置灰**：播放报错的电台标记 `valid=false`，标题置灰划线，提示「该电台暂时无法播放」。
+
+界面标注：列表来自第三方聚合，不保证所有电台稳定可用。
 
 ## 导入订阅源
 
@@ -34,15 +45,13 @@
 
 支持 `#EXTINF:-1,电台名` + 地址的标准 M3U 格式，也支持「名称,地址」和纯链接每行一条。重复地址自动跳过，仅保存在本机。
 
-## 内置电台数据
+## 内置应急数据
 
-内置列表来自 `tools/stations-source.m3u`。修改后运行：
+预置快照来自 cooltv 数据，5 条央广兜底硬编码在 `stations.js`。重新生成：
 
 ```bash
-python tools/make_stations.py
+python tools/make_stations_v20.py
 ```
-
-重新生成 `stations.js` 即可。
 
 ## 开发
 
@@ -56,4 +65,10 @@ python -m http.server 8765
 
 ```bash
 bash tools/build-apk.sh
+```
+
+冒烟测试（需先启动本地服务器 + Chrome 调试端口 9223）：
+
+```bash
+node tools/smoke-v20.js
 ```

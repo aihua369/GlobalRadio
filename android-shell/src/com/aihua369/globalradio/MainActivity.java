@@ -13,8 +13,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -119,11 +123,61 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /** Native proxy for the cooltv feed: cooltv sends no CORS headers, so the
+     *  WebView cannot fetch it directly. Serving it from the app's own origin
+     *  keeps the JS side a plain same-origin fetch() with a 6s timeout. */
+    private static final String COOLTV_URL = "https://cooltv.top/radio_public.json";
+
+    private WebResourceResponse proxyCooltv() {
+        HttpURLConnection conn = null;
+        try {
+            String url = COOLTV_URL + "?_net=" + System.currentTimeMillis();
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            conn.setRequestProperty("Referer", "https://cooltv.top/");
+            int code = conn.getResponseCode();
+            if (code != 200) return jsonResponse("{\"ok\":false,\"error\":\"http " + code + "\"}", 502);
+            InputStream in = conn.getInputStream();
+            byte[] bytes = readAll(in);
+            in.close();
+            return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
+                    corsHeaders(), new ByteArrayInputStream(bytes));
+        } catch (Exception e) {
+            return jsonResponse("{\"ok\":false,\"error\":\"network\"}", 502);
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        return out.toByteArray();
+    }
+
+    private static Map<String, String> corsHeaders() {
+        Map<String, String> h = new HashMap<>();
+        h.put("Access-Control-Allow-Origin", "*");
+        h.put("Cache-Control", "no-cache, no-store");
+        return h;
+    }
+
+    private static WebResourceResponse jsonResponse(String body, int status) {
+        return new WebResourceResponse("application/json", "UTF-8", status, "error",
+                corsHeaders(), new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+    }
+
     private WebResourceResponse serve(Uri uri) {
         if (uri == null || !HOST.equals(uri.getHost())) return null;
         String path = uri.getPath();
         if (path == null || path.isEmpty() || path.equals("/")) path = "index.html";
         else if (path.startsWith("/")) path = path.substring(1);
+        if (path.equals("api/radio.json")) return proxyCooltv();
         try {
             InputStream in = getAssets().open(path);
             Map<String, String> headers = new HashMap<>();

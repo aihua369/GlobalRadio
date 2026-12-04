@@ -33,6 +33,7 @@
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-broadcast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></symbol>
 </svg>
 
 <div id="app">
@@ -42,7 +43,7 @@
       <div class="brand-mark"><svg><use href="#i-broadcast"/></svg></div>
       <div class="brand-text">
         <h1>爱华电台</h1>
-        <p>把世界调到你喜欢的频率</p>
+        <p>全球电台，随时收听</p>
       </div>
     </div>
     <button class="icon-btn header-btn" id="btn-settings" aria-label="设置">
@@ -60,15 +61,16 @@
         <button class="clear-btn" id="btn-search-clear" type="button" aria-label="清空" hidden>
           <svg><use href="#i-x"/></svg>
         </button>
+        <button class="refresh-btn" id="btn-refresh" type="button" aria-label="刷新列表" title="刷新列表">
+          <svg><use href="#i-refresh"/></svg>
+        </button>
       </div>
-      <div class="group-tabs" id="group-tabs">
-        <button class="group-tab is-active" data-group="music" type="button">音乐台</button>
-        <button class="group-tab" data-group="national" type="button">国家台</button>
-      </div>
+      <div class="group-tabs" id="group-tabs"></div>
       <div class="section-head">
-        <h2 id="station-title">音乐台</h2>
+        <h2 id="station-title">全部电台</h2>
         <span class="section-note" id="station-count">0 个电台</span>
       </div>
+      <p class="source-note" id="source-note">来源：预置列表</p>
       <div class="station-list" id="station-list"></div>
     </section>
 
@@ -106,7 +108,7 @@
       <div class="about-card">
         <div class="about-mark"><svg><use href="#i-broadcast"/></svg></div>
         <strong>爱华电台</strong>
-        <span>v1.3.1 · 简单版</span>
+        <span>v2.0.0 · 在线列表版</span>
         <span class="about-author">作者：爱华 QQ 498825173</span>
       </div>
     </section>

@@ -71,17 +71,35 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .search-field input::placeholder { color: var(--muted); }
 .clear-btn { color: var(--muted); padding: 4px; }
 .clear-btn svg { width: 15px; height: 15px; }
+.refresh-btn {
+  display: grid; place-items: center; flex: none;
+  width: 30px; height: 30px; border-radius: 8px; color: var(--muted);
+}
+.refresh-btn:active { background: var(--surface-2); }
+.refresh-btn.is-loading svg { animation: spin 1s linear infinite; }
+.refresh-btn:disabled { opacity: .5; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .group-tabs {
-  display: flex; gap: 8px; margin: -6px 0 16px;
+  display: flex; gap: 8px; margin: -6px 0 12px;
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; padding-bottom: 2px;
 }
+.group-tabs::-webkit-scrollbar { display: none; }
 .group-tab {
-  flex: 1; height: 38px; border: 1px solid var(--line); border-radius: 11px;
-  background: var(--surface); color: var(--muted); font-size: 13.5px;
-  font-weight: 600; cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+  flex: none; height: 36px; padding: 0 16px;
+  border: 1px solid var(--line); border-radius: 11px;
+  background: var(--surface); color: var(--muted); font-size: 13px;
+  font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background .15s, color .15s, border-color .15s;
 }
 .group-tab.is-active {
   background: var(--accent); color: #fff; border-color: var(--accent);
+}
+
+.source-note {
+  font-size: 10.5px; color: var(--muted); line-height: 1.5;
+  margin: -2px 2px 10px; opacity: .85;
 }
 
 .section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 10px; }
@@ -96,6 +114,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 .station:active { background: var(--surface); }
 .station.is-playing { background: var(--accent-soft); border-color: var(--accent); }
+.station.is-invalid { opacity: .48; }
+.station.is-invalid .station-name { text-decoration: line-through; text-decoration-color: var(--muted); }
 .art {
   position: relative; flex: none; overflow: hidden;
   display: grid; place-items: center; color: #fff; font-weight: 700;
