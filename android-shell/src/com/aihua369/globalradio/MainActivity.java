@@ -240,28 +240,40 @@ public class MainActivity extends Activity {
         String scheme = uri.getScheme();
         if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) return null;
         String url = uri.toString();
-        // Direct audio streams must NOT be proxied - the native media player
-        // needs to stream them itself or they never start playing.
-        if (!isHlsSegment(url)) return null;
+        // Every media request goes through the native proxy: it strips the
+        // WebView's virtual-origin Referer (which many CDNs drop), fixes the
+        // Referer for known hosts and adds wildcard CORS. Direct audio streams
+        // are streamed through untouched, so infinite live MP3/AAC still works.
+        if (!isMediaUrl(url)) return null;
         HttpURLConnection conn = null;
         try {
+            boolean directAudio = isDirectAudio(url);
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(8000);
-            conn.setReadTimeout(15000);
+            // A live radio stream can stay silent for a long time. Never cut
+            // a direct audio stream off with a read timeout; HLS segments are
+            // short so keep a timeout there to detect dead manifests quickly.
+            conn.setReadTimeout(directAudio ? 0 : 15000);
             conn.setRequestMethod("GET");
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36");
             // A Referer that some hosts reject can break a perfectly good
             // stream. Only send the ones known to be required.
+            // Self-origin Referer works for most direct audio streams (tested
+            // with qtfm / 蜻蜓 / user TXT sources); only the two special hosts
+            // below need a fixed one. Never send the appassets origin.
             String lower = url.toLowerCase(Locale.US);
-            if (lower.contains("cooltv.top")) {
-                conn.setRequestProperty("Referer", "https://cooltv.top/");
-            } else if (lower.contains("cnr.cn")) {
+            if (lower.contains("cnr.cn")) {
                 conn.setRequestProperty("Referer", "http://app.cctv.com/");
+            } else if (lower.contains("cooltv.top")) {
+                conn.setRequestProperty("Referer", "https://cooltv.top/");
+            } else {
+                conn.setRequestProperty("Referer", uri.getScheme() + "://" + uri.getHost() + "/");
             }
             // Forward Range so hls.js byte-range seeks keep working.
             String range = request.getRequestHeaders().get("Range");
             if (range != null && !range.isEmpty()) conn.setRequestProperty("Range", range);
+            else if (directAudio) conn.setRequestProperty("Range", "bytes=0-");
             int code = conn.getResponseCode();
             String type = conn.getContentType();
             if (type == null || type.isEmpty()) type = mediaMime(url);
@@ -281,14 +293,30 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Only HLS manifests/segments and DASH manifests need the CORS proxy.
-     *  MP3/AAC/M4A/OGG/FLAC play natively and must be left alone. */
-    private static boolean isHlsSegment(String url) {
+    /** All media (HLS/DASH manifests + segments and direct audio streams) is
+     *  funnelled through the native proxy. WebView origin Referer is rejected
+     *  by many stream CDNs, so proxying with a self Referer is what makes them
+     *  playable inside the APK. */
+    private static boolean isMediaUrl(String url) {
         String u = url.toLowerCase(Locale.US);
         int q = u.indexOf('?');
         if (q > 0) u = u.substring(0, q);
         return u.endsWith(".m3u8") || u.endsWith(".ts") || u.endsWith(".m4s")
-                || u.endsWith(".mpd") || u.endsWith("._segment");
+                || u.endsWith(".mpd") || u.endsWith("._segment")
+                || u.endsWith(".mp3") || u.endsWith(".aac") || u.endsWith(".m4a")
+                || u.endsWith(".ogg") || u.endsWith(".flac") || u.endsWith(".wav")
+                || u.endsWith(".m3u") || u.endsWith(".pls") || u.endsWith(".asx")
+                || u.contains(".m3u8?") || u.contains("/live/");
+    }
+
+    /** Direct (non-segmented) audio streams. These are infinite live feeds
+     *  that must be streamed through without a read timeout. */
+    private static boolean isDirectAudio(String url) {
+        String u = url.toLowerCase(Locale.US);
+        int q = u.indexOf('?');
+        if (q > 0) u = u.substring(0, q);
+        return u.endsWith(".mp3") || u.endsWith(".aac") || u.endsWith(".m4a")
+                || u.endsWith(".ogg") || u.endsWith(".flac") || u.endsWith(".wav");
     }
 
     private static String mediaMime(String url) {
