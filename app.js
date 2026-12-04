@@ -935,6 +935,52 @@
       if (f) importSubscriptions(f);
       fileInput.value = '';
     });
+
+    // Author message: opens the phone's mail app with the text pre-filled.
+    // The address is kept in code so it isn't shown in the UI.
+    const AUTHOR_EMAIL = '498825173@qq.com';
+    const messageSheet = $('#message-sheet');
+    const messageText = $('#message-text');
+    const messageCount = $('#message-count');
+    const openMessage = function () {
+      messageSheet.classList.add('is-open');
+      setTimeout(function () { messageText.focus(); }, 220);
+    };
+    const closeMessage = function () { messageSheet.classList.remove('is-open'); };
+    const updateCount = function () { messageCount.textContent = messageText.value.length + ' / 500'; };
+    $('#btn-message').addEventListener('click', openMessage);
+    $('#btn-message-close').addEventListener('click', closeMessage);
+    messageText.addEventListener('input', updateCount);
+    messageSheet.addEventListener('click', function (e) {
+      if (e.target === messageSheet) closeMessage();
+    });
+    $('#btn-message-send').addEventListener('click', function () {
+      const text = messageText.value.trim();
+      if (!text) { toast('先写点内容吧'); messageText.focus(); return; }
+      const subject = encodeURIComponent('爱华电台留言');
+      const body = encodeURIComponent(text + '\n\n—— 来自爱华电台 App');
+      // Native bridge opens the mail app via an Intent; PWA falls back to a
+      // mailto link. Either way the text is pre-filled for the user.
+      if (nativeBridge && typeof nativeBridge.sendMail === 'function') {
+        try { nativeBridge.sendMail(AUTHOR_EMAIL, '爱华电台留言', text + '\n\n—— 来自爱华电台 App'); }
+        catch (e) { /* ignore */ }
+      } else {
+        const a = document.createElement('a');
+        a.href = 'mailto:' + AUTHOR_EMAIL + '?subject=' + subject + '&body=' + body;
+        document.body.appendChild(a);
+        try { a.click(); } catch (e) { /* ignore */ }
+        document.body.removeChild(a);
+      }
+      messageText.value = '';
+      updateCount();
+      closeMessage();
+      toast('正在打开邮件应用发送留言');
+      // Also copy the address so the message isn't lost on devices with no
+      // mail app configured.
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(AUTHOR_EMAIL).catch(function () {});
+      }
+    });
     $('#custom-list').addEventListener('click', function (e) {
       const btn = e.target.closest('[data-remove]');
       if (btn) removeCustom(btn.dataset.remove);

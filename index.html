@@ -34,6 +34,7 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-broadcast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></symbol>
+  <symbol id="i-email" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
 </svg>
 
 <div id="app">
@@ -105,11 +106,20 @@
         <div id="custom-list" class="custom-list"></div>
       </div>
 
+      <div class="settings-group">
+        <h3>联系</h3>
+        <div class="setting-row">
+          <div class="setting-label"><strong>给作者留言</strong><small>有问题或建议，欢迎告诉我</small></div>
+          <button class="solid-btn small" id="btn-message" type="button">
+            <svg><use href="#i-email"/></svg> 留言
+          </button>
+        </div>
+      </div>
+
       <div class="about-card">
         <div class="about-mark"><svg><use href="#i-broadcast"/></svg></div>
         <strong>爱华电台</strong>
-        <span>v2.0.2 · 在线列表版</span>
-        <span class="about-author">作者：爱华 QQ 498825173</span>
+        <span>v2.0.3 · 在线列表版</span>
       </div>
     </section>
 
@@ -175,6 +185,20 @@
         <svg><use href="#i-file"/></svg><span><strong>从 .txt 文件导入</strong><small>选择手机里的 TXT 文件</small></span>
       </button>
       <input type="file" id="custom-file" accept=".txt,.m3u,text/plain" hidden>
+    </div>
+  </div>
+
+  <div class="import-sheet" id="message-sheet" aria-hidden="true">
+    <div class="import-panel">
+      <div class="import-grab"></div>
+      <div class="import-head"><strong>给作者留言</strong><button id="btn-message-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <textarea id="message-text" class="message-input" rows="5" placeholder="写下你的问题或建议…" maxlength="500"></textarea>
+      <div class="message-foot">
+        <span class="message-count" id="message-count">0 / 500</span>
+        <button class="solid-btn" id="btn-message-send" type="button">
+          <svg><use href="#i-email"/></svg> 发送留言
+        </button>
+      </div>
     </div>
   </div>
 

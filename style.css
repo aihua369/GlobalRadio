@@ -101,6 +101,22 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   border-radius: 50%; background: #4ade80; margin-right: 6px; vertical-align: 2px;
 }
 
+/* Author message sheet */
+.message-input {
+  width: 100%; margin-top: 6px; padding: 12px 13px; resize: none;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--text);
+  font-size: 14px; line-height: 1.6; font-family: inherit;
+  outline: none; transition: border-color .15s;
+}
+.message-input:focus { border-color: var(--accent); }
+.message-input::placeholder { color: var(--muted); opacity: .7; }
+.message-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-top: 12px;
+}
+.message-count { font-size: 11px; color: var(--muted); }
+
 .source-note {
   font-size: 10.5px; color: var(--muted); line-height: 1.5;
   margin: -2px 2px 10px; opacity: .85;
@@ -166,7 +182,6 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .about-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--surface); display: grid; place-items: center; margin: 0 auto 10px; color: var(--accent); }
 .about-card strong { display: block; color: var(--text); font-size: 14px; }
 .about-card span { font-size: 11px; }
-.about-card .about-author { display: block; margin-top: 8px; color: var(--accent); font-size: 12px; font-weight: 600; }
 
 .mini-player {
   position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom));

@@ -52,6 +52,21 @@ public class MainActivity extends Activity {
         public void notify(String message) {
             // Reserved for future native UI hooks.
         }
+
+        /** Open the system mail app to send a message to the author. */
+        @JavascriptInterface
+        public void sendMail(String address, String subject, String body) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_SENDTO);
+                intent.setData(Uri.parse("mailto:" + address));
+                intent.putExtra(Intent.EXTRA_SUBJECT, subject);
+                intent.putExtra(Intent.EXTRA_TEXT, body);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                MainActivity.this.startActivity(Intent.createChooser(intent, "发送留言"));
+            } catch (Exception e) {
+                // No email app installed; JS side already copied the address.
+            }
+        }
     }
 
     /** Called by RadioService / MediaButtonReceiver to control the web player. */
