@@ -938,7 +938,7 @@
 
     // Author message: opens the phone's mail app with the text pre-filled.
     // The address is kept in code so it isn't shown in the UI.
-    const AUTHOR_EMAIL = '498825173@qq.com';
+    const AUTHOR_EMAIL = 'manbig1981@foxmail.com';
     const messageSheet = $('#message-sheet');
     const messageText = $('#message-text');
     const messageCount = $('#message-count');

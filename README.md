@@ -1,7 +1,9 @@
-# 爱华电台 · 在线列表版 v2.0.4
+# 爱华电台 · 在线列表版 v2.0.5
 
 一个**手机优先**的网络收音机 App。电台列表启动时从 cooltv 在线拉取（1676 个可播台 / 37 个分组），带本地缓存和 5 条央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v2.0.5 更新**：留言默认邮箱改为 `manbig1981@foxmail.com`。
+>
 > **v2.0.4 修复**：留言发送不再出现「没有可执行的操作」。手机没装邮件 App 时，会自动复制留言内容并打开 QQ 邮箱网页版，粘贴即可发送；有邮件 App 时仍优先调起。
 >
 > **v2.0.3 更新**：设置页新增「给作者留言」功能（写内容后调起手机邮件应用发送，作者邮箱不显示在界面上）；移除原作者署名文字。
@@ -20,13 +22,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.0.4>，在 **Assets** 区点 `GlobalRadio-v2.0.4.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.0.5>，在 **Assets** 区点 `GlobalRadio-v2.0.5.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v2.0.4/GlobalRadio-v2.0.4.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v2.0.5/GlobalRadio-v2.0.5.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.0.4.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.0.5.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」
