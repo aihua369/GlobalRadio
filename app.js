@@ -255,10 +255,12 @@
           updateState.phase = 'idle';
           btn.disabled = false;
           btn.textContent = '重试';
-          const reason = payload.error === 'cancelled' ? '已取消下载' : '下载失败，请稍后再试';
-          $('#update-tip').textContent = payload.error && payload.error !== 'cancelled'
-            ? '更新失败：' + payload.error
-            : reason;
+          const err = String(payload.error || '');
+          let reason = '下载失败，请稍后再试';
+          if (err === 'cancelled') reason = '已取消下载';
+          else if (/[签名来损坏读取版本]/.test(err)) reason = err;
+          $('#update-tip').textContent = reason === '下载失败，请稍后再试'
+            ? '更新失败，请检查网络后重试' : reason;
           toast(reason);
           return;
         }
@@ -282,6 +284,11 @@
         break;
       }
       case 'installing': {
+        // The installer is up; keep a way back in case the user cancels it.
+        const btn = $('#btn-update-now');
+        btn.disabled = false;
+        btn.textContent = '重新安装';
+        $('#update-tip').textContent = '已打开系统安装界面，点击「安装」即可完成升级';
         toast('已打开安装界面，请点击「安装」');
         break;
       }
