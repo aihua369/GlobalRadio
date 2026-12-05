@@ -1,0 +1,9 @@
+{
+  "versionCode": 23,
+  "versionName": "3.1.0",
+  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.1.0.apk",
+  "size": 1513297,
+  "minSdk": 24,
+  "notes": "1. 新增应用内自动升级：设置里点「检查更新」，下载完自动安装\n2. 启动时静默检查新版本，有更新会直接提示\n3. 安装包做签名校验，来源不对会自动拒绝\n4. 电台列表常用台加载更快",
+  "forced": false
+}

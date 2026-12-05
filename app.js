@@ -124,6 +124,174 @@
     stop: function () { pause(); }
   };
 
+  /* ── In-app update (APK only) ───────────────────────────
+   * The native shell fetches version.json from GitHub Pages, downloads the new
+   * APK, verifies its signature and hands it to the system installer. The web
+   * page only drives the UI; every step reports back through
+   * window.GlobalRadioUpdate(). The PWA itself updates through the service
+   * worker, so this block stays dormant in a browser. */
+
+  const APP_VERSION = '3.1.0';
+  const SKIP_UPDATE_KEY = 'gr_skip_update';
+  const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
+  const updateState = { info: null, phase: 'idle', busy: false, auto: false };
+
+  function fmtSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n <= 0) return '';
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+
+  function setUpdateHint(text, isNew) {
+    const el = $('#update-hint');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('is-new', !!isNew);
+  }
+
+  function showUpdateSheet(info) {
+    updateState.info = info;
+    updateState.phase = 'idle';
+    $('#update-version').textContent = 'v' + (info.localVersionName || APP_VERSION) + '  →  v' + info.versionName;
+    $('#update-notes').textContent = String(info.notes || '').trim();
+    $('#update-progress').hidden = true;
+    $('#update-bar').style.width = '0%';
+    $('#update-percent').textContent = '0%';
+    const size = fmtSize(info.size);
+    $('#update-tip').textContent = size
+      ? '安装包 ' + size + '，下载完成后会自动打开系统安装界面'
+      : '下载完成后会自动打开系统安装界面';
+    const btn = $('#btn-update-now');
+    btn.disabled = false;
+    btn.textContent = '立即更新';
+    const sheet = $('#update-sheet');
+    sheet.classList.add('is-open');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeUpdateSheet() {
+    const sheet = $('#update-sheet');
+    sheet.classList.remove('is-open');
+    sheet.setAttribute('aria-hidden', 'true');
+  }
+
+  function checkUpdate(quiet) {
+    if (!nativeUpdate) {
+      toast('网页版无需更新，App 内可一键升级');
+      return;
+    }
+    if (updateState.busy || updateState.phase === 'downloading') return;
+    updateState.busy = true;
+    updateState.auto = !!quiet;
+    if (!quiet) setUpdateHint('正在检查…', false);
+    // Never leave the button stuck on "checking" if the native side stays silent.
+    clearTimeout(updateState.timer);
+    updateState.timer = setTimeout(function () { updateState.busy = false; }, 15000);
+    try { nativeBridge.checkUpdate(); }
+    catch (e) {
+      updateState.busy = false;
+      toast('检查更新失败，请稍后再试');
+    }
+  }
+
+  function startDownload() {
+    const info = updateState.info;
+    if (!info || !info.apkUrl) { toast('更新信息不完整，请稍后再试'); return; }
+    updateState.phase = 'downloading';
+    const btn = $('#btn-update-now');
+    btn.disabled = true;
+    btn.textContent = '下载中…';
+    $('#update-progress').hidden = false;
+    $('#update-bar').style.width = '0%';
+    $('#update-percent').textContent = '0%';
+    $('#update-tip').textContent = '正在下载安装包，请保持网络连接';
+    try { nativeBridge.downloadUpdate(info.apkUrl, info.versionName); }
+    catch (e) {
+      updateState.phase = 'idle';
+      btn.disabled = false;
+      btn.textContent = '重试';
+      toast('下载失败，请稍后再试');
+    }
+  }
+
+  window.GlobalRadioUpdate = function (payload) {
+    if (!payload || !payload.event) return;
+    switch (payload.event) {
+      case 'check': {
+        updateState.busy = false;
+        clearTimeout(updateState.timer);
+        if (!payload.ok) {
+          setUpdateHint('检查失败，点此重试', false);
+          if (!updateState.auto) toast('检查更新失败，请检查网络');
+          return;
+        }
+        if (!payload.hasUpdate) {
+          setUpdateHint('已是最新版本 v' + (payload.localVersionName || APP_VERSION), false);
+          if (!updateState.auto) toast('已是最新版本');
+          return;
+        }
+        setUpdateHint('有新版本 v' + payload.versionName + ' 可升级', true);
+        // A version the user already postponed stays quiet on launch so the
+        // sheet does not pop up on every single start.
+        if (updateState.auto && load(SKIP_UPDATE_KEY, '') === payload.versionName) return;
+        showUpdateSheet(payload);
+        break;
+      }
+      case 'progress': {
+        $('#update-progress').hidden = false;
+        const pct = Number(payload.percent);
+        if (payload.total > 0 && pct >= 0) {
+          $('#update-bar').style.width = pct + '%';
+          $('#update-percent').textContent = pct + '%';
+        } else {
+          $('#update-percent').textContent = fmtSize(payload.received);
+        }
+        break;
+      }
+      case 'done': {
+        const btn = $('#btn-update-now');
+        if (!payload.ok) {
+          updateState.phase = 'idle';
+          btn.disabled = false;
+          btn.textContent = '重试';
+          const reason = payload.error === 'cancelled' ? '已取消下载' : '下载失败，请稍后再试';
+          $('#update-tip').textContent = payload.error && payload.error !== 'cancelled'
+            ? '更新失败：' + payload.error
+            : reason;
+          toast(reason);
+          return;
+        }
+        updateState.phase = 'downloaded';
+        $('#update-bar').style.width = '100%';
+        $('#update-percent').textContent = '100%';
+        $('#update-tip').textContent = '下载完成，正在打开系统安装界面…';
+        btn.disabled = true;
+        btn.textContent = '安装中…';
+        try { nativeBridge.installUpdate(); }
+        catch (e) { toast('无法调起安装程序，请到下载页手动安装'); }
+        break;
+      }
+      case 'needPermission': {
+        updateState.phase = 'needPermission';
+        const btn = $('#btn-update-now');
+        btn.disabled = false;
+        btn.textContent = '继续安装';
+        $('#update-tip').textContent = '已打开系统设置，请开启「允许安装未知应用」，然后返回本页继续安装';
+        toast('请允许安装未知应用');
+        break;
+      }
+      case 'installing': {
+        toast('已打开安装界面，请点击「安装」');
+        break;
+      }
+      case 'error': {
+        toast(payload.error || '更新失败，请稍后再试');
+        break;
+      }
+    }
+  };
+
   /* ── Stations & data source ───────────────────────────── */
 
   function detectKind(url) {
@@ -1101,6 +1269,27 @@
       if (btn) removeCustom(btn.dataset.remove);
     });
 
+    // In-app update: check -> download -> system installer.
+    $('#btn-check-update').addEventListener('click', function () { checkUpdate(false); });
+    $('#btn-update-now').addEventListener('click', function () {
+      if (!nativeUpdate) return;
+      if (updateState.phase === 'downloaded' || updateState.phase === 'needPermission') {
+        try { nativeBridge.installUpdate(); } catch (e) { toast('无法调起安装程序'); }
+        return;
+      }
+      if (updateState.phase === 'downloading') return;
+      if (!updateState.info) { checkUpdate(false); return; }
+      startDownload();
+    });
+    $('#btn-update-later').addEventListener('click', function () {
+      if (updateState.info) save(SKIP_UPDATE_KEY, updateState.info.versionName);
+      closeUpdateSheet();
+    });
+    $('#btn-update-close').addEventListener('click', closeUpdateSheet);
+    $('#update-sheet').addEventListener('click', function (e) {
+      if (e.target === $('#update-sheet')) closeUpdateSheet();
+    });
+
     const audio = $('#audio');
     audio.addEventListener('playing', function () {
       state.isPlaying = true;
@@ -1144,6 +1333,22 @@
     }
   }
 
+  function initUpdate() {
+    let installed = APP_VERSION;
+    if (nativeBridge && typeof nativeBridge.getVersion === 'function') {
+      try {
+        const v = String(nativeBridge.getVersion() || '').split('|')[0];
+        if (v && v !== '0') installed = v;
+      } catch (e) { /* fall back to the bundled version */ }
+    }
+    $('#app-version').textContent = 'v' + installed;
+    const about = $('#about-version');
+    if (about && nativeUpdate) about.textContent = 'v' + installed + ' · 在线列表版';
+    if (!nativeUpdate) return;
+    // Quiet check a few seconds after start so it never delays playback.
+    setTimeout(function () { checkUpdate(true); }, 4000);
+  }
+
   function init() {
     state.customs = load('gr_customs', []);
     if (!Array.isArray(state.customs)) state.customs = [];
@@ -1169,6 +1374,7 @@
     refreshLists();
     renderPlayState();
     reportNativeState();
+    initUpdate();
     switchTab('stations');
     registerServiceWorker();
     loadStations(false);

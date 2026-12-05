@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.aihua369.globalradio"
-    android:versionCode="22"
-    android:versionName="3.0.0">
+    android:versionCode="23"
+    android:versionName="3.1.0">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- In-app self update: download the new build and hand it to the installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="爱华电台"
@@ -45,5 +47,13 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+
+        <!-- Serves the downloaded update APK to the system installer as a
+             content:// Uri (file:// is blocked since API 24). -->
+        <provider
+            android:name="com.aihua369.globalradio.ApkProvider"
+            android:authorities="com.aihua369.globalradio.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

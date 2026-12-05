@@ -107,6 +107,19 @@
       </div>
 
       <div class="settings-group">
+        <h3>更新</h3>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>当前版本 <span id="app-version">v3.1.0</span></strong>
+            <small id="update-hint">从服务器检查最新版本</small>
+          </div>
+          <button class="solid-btn small" id="btn-check-update" type="button">
+            <svg><use href="#i-refresh"/></svg> 检查更新
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-group">
         <h3>联系</h3>
         <div class="setting-row">
           <div class="setting-label"><strong>意见反馈</strong><small>扫码微信留言，或发邮件反馈</small></div>
@@ -119,7 +132,7 @@
       <div class="about-card">
         <div class="about-mark"><img src="./icons/icon-192.png" alt="爱华电台"></div>
         <strong>爱华电台</strong>
-        <span>v3.0.0 · 在线列表版</span>
+        <span id="about-version">v3.1.0 · 在线列表版</span>
       </div>
     </section>
 
@@ -203,6 +216,24 @@
       <div class="message-foot">
         <a class="text-link" href="mailto:manbig1981@foxmail.com?subject=电台App反馈">用邮箱发送</a>
         <button class="solid-btn" id="btn-message-close-bottom" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="import-sheet" id="update-sheet" aria-hidden="true">
+    <div class="import-panel">
+      <div class="import-grab"></div>
+      <div class="import-head"><strong>发现新版本</strong><button id="btn-update-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <p class="update-version" id="update-version"></p>
+      <div class="update-notes" id="update-notes"></div>
+      <div class="update-progress" id="update-progress" hidden>
+        <div class="update-track"><div class="update-bar" id="update-bar"></div></div>
+        <span class="update-percent" id="update-percent">0%</span>
+      </div>
+      <p class="update-tip" id="update-tip">下载完成后会自动打开系统安装界面</p>
+      <div class="message-foot">
+        <button class="ghost-btn" id="btn-update-later" type="button">以后再说</button>
+        <button class="solid-btn" id="btn-update-now" type="button">立即更新</button>
       </div>
     </div>
   </div>

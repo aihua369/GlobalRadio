@@ -5,9 +5,12 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -15,7 +18,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -42,6 +50,16 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private static MainActivity foreground;
+
+    /** Published update manifest: which build is current and where to get it. */
+    private static final String UPDATE_URL = "https://aihua369.github.io/GlobalRadio/version.json";
+
+    /** Guards against a second download while one is already running. */
+    private volatile boolean downloading = false;
+    /** APK waiting to be handed to the package installer. */
+    private File pendingInstall = null;
+    /** True once we retried after the user came back from the permission page. */
+    private boolean reinstallTried = false;
 
     /** Bridge exposed to app.js: presence means we are inside the native app. */
     public class NativeBridge {
@@ -80,6 +98,310 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) { }
         }
+
+        /* ── In-app update ───────────────────────────────── */
+
+        /** Installed version as "versionName|versionCode", e.g. "3.0.0|22". */
+        @JavascriptInterface
+        public String getVersion() {
+            return versionName() + "|" + versionCode();
+        }
+
+        /** Fire-and-forget: the result arrives via window.GlobalRadioUpdate(). */
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    doCheckUpdate();
+                }
+            }, "gr-update-check").start();
+        }
+
+        @JavascriptInterface
+        public void downloadUpdate(final String url, final String versionName) {
+            if (downloading) return;
+            downloading = true;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    doDownload(url, versionName);
+                }
+            }, "gr-update-download").start();
+        }
+
+        /** Open the system installer for the already downloaded package. */
+        @JavascriptInterface
+        public void installUpdate() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    doInstall();
+                }
+            });
+        }
+
+        /** Drop a half-downloaded / unwanted package. */
+        @JavascriptInterface
+        public void cancelUpdate() {
+            downloading = false;
+        }
+    }
+
+    /* ── Update engine ───────────────────────────────────── */
+
+    private String versionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName == null ? "0" : pi.versionName;
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
+    private int versionCode() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Push one event object into the page as window.GlobalRadioUpdate({...}). */
+    private void emitUpdate(JSONObject payload) {
+        final String js = "window.GlobalRadioUpdate&&window.GlobalRadioUpdate(" + payload.toString() + ")";
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (web != null) web.evaluateJavascript(js, null);
+                } catch (Throwable ignored) {
+                    // WebView may be tearing down.
+                }
+            }
+        });
+    }
+
+    private static JSONObject event(String name) {
+        JSONObject o = new JSONObject();
+        try { o.put("event", name); } catch (Exception ignored) { }
+        return o;
+    }
+
+    private void doCheckUpdate() {
+        JSONObject out = event("check");
+        try {
+            JSONObject info = fetchJson(UPDATE_URL + "?t=" + System.currentTimeMillis());
+            int remoteCode = info.optInt("versionCode", 0);
+            out.put("ok", true);
+            out.put("hasUpdate", remoteCode > versionCode());
+            out.put("versionCode", remoteCode);
+            out.put("versionName", info.optString("versionName", ""));
+            out.put("notes", info.optString("notes", ""));
+            out.put("size", info.optLong("size", 0));
+            out.put("apkUrl", info.optString("apkUrl", ""));
+            out.put("forced", info.optBoolean("forced", false));
+            out.put("localVersionName", versionName());
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("error", e.getClass().getSimpleName());
+            } catch (Exception ignored) { }
+        }
+        emitUpdate(out);
+    }
+
+    private static JSONObject fetchJson(String url) throws IOException {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(10000);
+            conn.setRequestMethod("GET");
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "GlobalRadio-Android");
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IOException("http " + code);
+            InputStream in = conn.getInputStream();
+            byte[] bytes = readAll(in);
+            in.close();
+            return new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException("parse");
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** Download the update APK into the private apk dir, reporting progress. */
+    private void doDownload(String apkUrl, String remoteVersion) {
+        FileOutputStream fos = null;
+        HttpURLConnection conn = null;
+        File tmp = null;
+        long total = 0;
+        long done = 0;
+        try {
+            if (apkUrl == null || apkUrl.isEmpty()) throw new IOException("no url");
+            String safe = remoteVersion == null ? "" : remoteVersion.replaceAll("[^0-9A-Za-z._-]", "");
+            File dir = ApkProvider.apkDir(this);
+            File out = new File(dir, "aihua-radio-" + safe + ".apk");
+            tmp = new File(dir, out.getName() + ".part");
+            if (tmp.exists()) tmp.delete();
+
+            conn = (HttpURLConnection) new URL(apkUrl).openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(20000);
+            conn.setRequestMethod("GET");
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "GlobalRadio-Android");
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IOException("http " + code);
+            total = conn.getContentLength();
+
+            InputStream in = new BufferedInputStream(conn.getInputStream(), 16384);
+            fos = new FileOutputStream(tmp);
+            byte[] buf = new byte[16384];
+            int n;
+            int lastPct = -1;
+            long lastTick = 0;
+            while ((n = in.read(buf)) > 0) {
+                if (!downloading) throw new IOException("cancelled");
+                fos.write(buf, 0, n);
+                done += n;
+                long now = System.currentTimeMillis();
+                int pct = total > 0 ? (int) (done * 100 / total) : -1;
+                if (pct != lastPct || now - lastTick > 500) {
+                    lastPct = pct;
+                    lastTick = now;
+                    JSONObject p = event("progress");
+                    p.put("percent", pct);
+                    p.put("received", done);
+                    p.put("total", total);
+                    emitUpdate(p);
+                }
+            }
+            fos.flush();
+            fos.close();
+            fos = null;
+            in.close();
+
+            // Refuse anything that is not a newer build signed with our own key:
+            // the manifest is fetched over https, but a tampered CDN or a hostile
+            // network could still substitute a file.
+            String why = verifyPackage(tmp);
+            if (why != null) {
+                tmp.delete();
+                JSONObject bad = event("done");
+                bad.put("ok", false);
+                bad.put("error", why);
+                emitUpdate(bad);
+                return;
+            }
+            if (out.exists()) out.delete();
+            if (!tmp.renameTo(out)) throw new IOException("rename");
+            pendingInstall = out;
+            reinstallTried = false;
+
+            JSONObject ok = event("done");
+            ok.put("ok", true);
+            ok.put("size", done);
+            ok.put("versionName", safe);
+            emitUpdate(ok);
+        } catch (Exception e) {
+            if (tmp != null && tmp.exists()) tmp.delete();
+            JSONObject bad = event("done");
+            try {
+                bad.put("ok", false);
+                bad.put("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            } catch (Exception ignored) { }
+            emitUpdate(bad);
+        } finally {
+            downloading = false;
+            try { if (fos != null) fos.close(); } catch (Exception ignored) { }
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** null when the archive is our package, newer than the installed build and
+     *  signed with the same certificate; otherwise a human readable reason. */
+    private String verifyPackage(File apk) {
+        try {
+            PackageManager pm = getPackageManager();
+            PackageInfo archived = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+            if (archived == null) return "安装包已损坏";
+            if (!getPackageName().equals(archived.packageName)) return "安装包来源不正确";
+            if (archived.versionCode <= versionCode()) return "版本号异常";
+            PackageInfo self = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+            String theirs = archived.signatures == null || archived.signatures.length == 0
+                    ? "" : archived.signatures[0].toCharsString();
+            String ours = self.signatures == null || self.signatures.length == 0
+                    ? "" : self.signatures[0].toCharsString();
+            if (theirs.isEmpty() || !theirs.equals(ours)) return "签名校验未通过";
+            return null;
+        } catch (Exception e) {
+            return "无法读取安装包";
+        }
+    }
+
+    /** Open a link in the browser; silently ignored when nothing can handle it. */
+    private void openExternal(String url) {
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (view.resolveActivity(getPackageManager()) != null) startActivity(view);
+        } catch (Exception ignored) { }
+    }
+
+    private void doInstall() {        File apk = pendingInstall != null && pendingInstall.isFile() ? pendingInstall : newestApk();
+        if (apk == null || !apk.isFile()) {
+            JSONObject o = event("error");
+            try { o.put("error", "没有找到安装包，请重新下载"); } catch (Exception ignored) { }
+            emitUpdate(o);
+            return;
+        }
+        pendingInstall = apk;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls()) {
+            JSONObject o = event("needPermission");
+            emitUpdate(o);
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                openExternal("https://aihua369.github.io/GlobalRadio/download.html");
+            }
+            return;
+        }
+        try {
+            Intent it = new Intent(Intent.ACTION_VIEW);
+            it.setDataAndType(ApkProvider.uriFor(this, apk), "application/vnd.android.package-archive");
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(it);
+            emitUpdate(event("installing"));
+        } catch (Exception e) {
+            JSONObject o = event("error");
+            try { o.put("error", "无法调起安装程序"); } catch (Exception ignored) { }
+            emitUpdate(o);
+        }
+    }
+
+    private File newestApk() {
+        File dir = ApkProvider.apkDir(this);
+        File[] all = dir.listFiles();
+        if (all == null) return null;
+        File best = null;
+        for (File f : all) {
+            if (!f.isFile() || !f.getName().endsWith(".apk")) continue;
+            if (best == null || f.lastModified() > best.lastModified()) best = f;
+        }
+        return best;
     }
 
     /** Called by RadioService / MediaButtonReceiver to control the web player. */
@@ -141,6 +463,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         foreground = this;
+        // Coming back from the "install unknown apps" page: finish the install
+        // the user already asked for.
+        if (pendingInstall != null && !reinstallTried && pendingInstall.isFile()
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && getPackageManager().canRequestPackageInstalls()) {
+            reinstallTried = true;
+            doInstall();
+        }
     }
 
     @Override
