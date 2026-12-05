@@ -8,11 +8,12 @@
   const DASH_CDN = './vendor/dash.all.min.js';
   const CLEAN_DIRECT = './radio_clean.json';
   const CLEAN_PROXY = './api/radio_clean.json';  // native APK 同源代理, 绕过 CORS
-  const COOLTV_DIRECT = 'https://cooltv.top/radio_public.json';
-  const COOLTV_PROXY = './api/radio.json';   // native APK 同源代理, 绕过 CORS
+  // cooltv feed removed: it returns 403 and its cached data is stale.
   const FETCH_TIMEOUT = 6000;
-  const CACHE_KEY = 'gr_station_cache';
-  const INVALID_KEY = 'gr_invalid_urls';
+  // v3: bumped so every phone drops the stale cache built from the dead
+  // cooltv relay list (which showed old Shaanxi entries that no longer play).
+  const CACHE_KEY = 'gr_station_cache_v3';
+  const INVALID_KEY = 'gr_invalid_urls_v3';
 
   const KIND_LABEL = {
     hls: 'HLS', dash: 'DASH', playlist: '播放列表', direct: '音频流'
@@ -170,10 +171,11 @@
     if (!u) return '';
     if (u.charAt(0) === '/') u = 'https://cooltv.top' + u;
     if (!/^https?:\/\//i.test(u)) return '';
-    // Direct MP3/AAC streams ("音频流") cannot play on phones and are dropped
-    // everywhere, including old cached lists. Only HLS/DASH/playlist survive.
+    // Direct MP3/AAC live feeds are played through <audio src> natively, and
+    // the APK proxy streams them with no read timeout. Keep them so stations
+    // that only exist as a direct stream still work.
     const base = u.split(/[?#]/)[0].toLowerCase();
-    if (!/\.(m3u8|mpd|m3u|pls|asx)$/.test(base) && !/kbs-stream/i.test(base)) return '';
+    if (!/\.(m3u8|mpd|m3u|pls|asx|mp3|aac|m4a|ogg|flac)$/.test(base) && !/kbs-stream/i.test(base)) return '';
     return u;
   }
 
@@ -423,23 +425,8 @@
       } catch (e) { /* try next / fall through */ }
     }
 
-    // 2) remote feed
-    const urls = nativeBridge ? [COOLTV_PROXY, COOLTV_DIRECT] : [COOLTV_DIRECT];
-    for (let i = 0; i < urls.length; i++) {
-      try {
-        const json = await fetchWithTimeout(urls[i]);
-        const list = parseCooltv(json);
-        BUILTIN = applyInvalid(list);
-        state.source = 'remote';
-        state.sourceTime = json.update_time ? String(json.update_time).slice(5, 16) : '';
-        save(CACHE_KEY, { time: state.sourceTime, stations: list.map(function (s) {
-          return { name: s.name, url: s.url, group: s.group, lines: s.lines };
-        }) });
-        loaded = true;
-        if (manual) toast('列表已更新 · ' + list.length + ' 个电台');
-        break;
-      } catch (e) { /* try next / fall through */ }
-    }
+    // 2) The old cooltv feed is gone (HTTP 403) and its cached copy carries
+    // stale stations that no longer play, so it is no longer used as a source.
 
     // 3) cached list
     if (!loaded) {

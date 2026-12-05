@@ -1,92 +1,193 @@
 [
-  {
-    "name": "中国之声",
-    "group": "国家台",
-    "urls": ["http://ngcdn001.cnr.cn/live/zgzs/index.m3u8"]
-  },
-  {
-    "name": "经济之声",
-    "group": "国家台",
-    "urls": ["http://ngcdn002.cnr.cn/live/jjzs/index.m3u8"]
-  },
-  {
-    "name": "音乐之声",
-    "group": "国家台",
-    "urls": ["http://ngcdn003.cnr.cn/live/yyzs/index.m3u8"]
-  },
-  {
-    "name": "经典音乐广播",
-    "group": "国家台",
-    "urls": ["http://ngcdn004.cnr.cn/live/dszs/index.m3u8"]
-  },
-  {
-    "name": "环球资讯广播",
-    "group": "国家台",
-    "urls": ["https://sk.cri.cn/905.m3u8"]
-  },
-  {
-    "name": "陕西音乐广播",
-    "group": "陕西",
-    "urls": [
-      "http://radio.snrtv.com/audio/music/index.m3u8",
-      "https://cooltv.top/api/stream/s/564/1/stream.mp3",
-      "https://cooltv.top/api/stream/s/564/2/stream.mp3",
-      "https://cooltv.top/api/stream/s/564/3/stream.m3u8",
-      "https://cooltv.top/api/stream/s/564/4/stream.mp3"
-    ]
-  },
-  {
-    "name": "陕西经济广播",
-    "group": "陕西",
-    "urls": [
-      "http://radio.snrtv.com/audio/encnomy/index.m3u8",
-      "https://cooltv.top/api/stream/s/565/0/stream.mp3",
-      "https://cooltv.top/api/stream/s/565/1/stream.mp3",
-      "https://cooltv.top/api/stream/s/565/2/stream.m3u8"
-    ]
-  },
-  {
-    "name": "陕西交通广播",
-    "group": "陕西",
-    "urls": [
-      "http://radio.snrtv.com/audio/traffic/index.m3u8",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/2/stream.mp3",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/3/stream.mp3",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/4/stream.m3u8",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/5/stream.mp3"
-    ]
-  },
-  {
-    "name": "陕西农村广播",
-    "group": "陕西",
-    "urls": [
-      "http://radio.snrtv.com/audio/country/index.m3u8",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/2/stream.mp3",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/3/stream.mp3",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/4/stream.m3u8",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/5/stream.mp3"
-    ]
-  },
-  {
-    "name": "陕西新闻广播",
-    "group": "陕西",
-    "urls": [
-      "http://radio.snrtv.com/audio/news/index.m3u8",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/2/stream.mp3",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/3/stream.mp3",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/4/stream.m3u8",
-      "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/5/stream.mp3"
-    ]
-  },
-  {
-    "name": "陕西青少广播",
-    "group": "陕西",
-    "urls": [
-      "https://cooltv.top/api/stream/s/568/0/stream.mp3",
-      "https://cooltv.top/api/stream/s/568/1/stream.mp3",
-      "https://cooltv.top/api/stream/s/568/2/stream.mp3",
-      "https://cooltv.top/api/stream/s/568/3/stream.m3u8",
-      "https://cooltv.top/api/stream/s/568/4/stream.mp3"
-    ]
-  }
+ {
+  "name": "中国之声",
+  "group": "国家台",
+  "urls": [
+   "http://ngcdn001.cnr.cn/live/zgzs/index.m3u8"
+  ]
+ },
+ {
+  "name": "经济之声",
+  "group": "国家台",
+  "urls": [
+   "http://ngcdn002.cnr.cn/live/jjzs/index.m3u8"
+  ]
+ },
+ {
+  "name": "音乐之声",
+  "group": "国家台",
+  "urls": [
+   "http://ngcdn003.cnr.cn/live/yyzs/index.m3u8"
+  ]
+ },
+ {
+  "name": "经典音乐广播",
+  "group": "国家台",
+  "urls": [
+   "http://ngcdn004.cnr.cn/live/dszs/index.m3u8"
+  ]
+ },
+ {
+  "name": "环球资讯广播",
+  "group": "国家台",
+  "urls": [
+   "https://sk.cri.cn/905.m3u8"
+  ]
+ },
+ {
+  "name": "陕西音乐广播",
+  "group": "陕西",
+  "urls": [
+   "http://radio.snrtv.com/audio/music/index.m3u8",
+   "https://cooltv.top/api/stream/s/564/1/stream.mp3",
+   "https://cooltv.top/api/stream/s/564/2/stream.mp3",
+   "https://cooltv.top/api/stream/s/564/3/stream.m3u8",
+   "https://cooltv.top/api/stream/s/564/4/stream.mp3"
+  ]
+ },
+ {
+  "name": "陕西经济广播",
+  "group": "陕西",
+  "urls": [
+   "http://radio.snrtv.com/audio/encnomy/index.m3u8",
+   "https://cooltv.top/api/stream/s/565/0/stream.mp3",
+   "https://cooltv.top/api/stream/s/565/1/stream.mp3",
+   "https://cooltv.top/api/stream/s/565/2/stream.m3u8"
+  ]
+ },
+ {
+  "name": "陕西交通广播",
+  "group": "陕西",
+  "urls": [
+   "http://radio.snrtv.com/audio/traffic/index.m3u8",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/2/stream.mp3",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/3/stream.mp3",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/4/stream.m3u8",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E4%BA%A4%E9%80%9A%E5%B9%BF%E6%92%AD/5/stream.mp3"
+  ]
+ },
+ {
+  "name": "陕西农村广播",
+  "group": "陕西",
+  "urls": [
+   "http://radio.snrtv.com/audio/country/index.m3u8",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/2/stream.mp3",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/3/stream.mp3",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/4/stream.m3u8",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E5%86%9C%E6%9D%91%E5%B9%BF%E6%92%AD/5/stream.mp3"
+  ]
+ },
+ {
+  "name": "陕西新闻广播",
+  "group": "陕西",
+  "urls": [
+   "http://radio.snrtv.com/audio/news/index.m3u8",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/2/stream.mp3",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/3/stream.mp3",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/4/stream.m3u8",
+   "https://cooltv.top/api/stream/s/name%3A%E9%99%95%E8%A5%BF%E6%96%B0%E9%97%BB%E5%B9%BF%E6%92%AD/5/stream.mp3"
+  ]
+ },
+ {
+  "name": "陕西青少广播",
+  "group": "陕西",
+  "urls": [
+   "https://cooltv.top/api/stream/s/568/0/stream.mp3",
+   "https://cooltv.top/api/stream/s/568/1/stream.mp3",
+   "https://cooltv.top/api/stream/s/568/2/stream.mp3",
+   "https://cooltv.top/api/stream/s/568/3/stream.m3u8",
+   "https://cooltv.top/api/stream/s/568/4/stream.mp3"
+  ]
+ },
+ {
+  "name": "咸阳综合广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp.qingting.fm/live/5022397/64k.mp3"
+  ]
+ },
+ {
+  "name": "宝鸡综合广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp-hw.qtfm.cn/live/15318125/64k.mp3"
+  ]
+ },
+ {
+  "name": "宝鸡交通旅游广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp-hw.qtfm.cn/live/15318128/64k.mp3"
+  ]
+ },
+ {
+  "name": "渭南综合广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp.qingting.fm/live/5022388/64k.mp3"
+  ]
+ },
+ {
+  "name": "渭南交通广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp.qingting.fm/live/5022389/64k.mp3"
+  ]
+ },
+ {
+  "name": "安康综合广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp.qingting.fm/live/5021861/64k.mp3"
+  ]
+ },
+ {
+  "name": "安康交通旅游音乐广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp-hw.qtfm.cn/live/5021862/64k.mp3"
+  ]
+ },
+ {
+  "name": "汉中综合广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp.qingting.fm/live/5022380/64k.mp3"
+  ]
+ },
+ {
+  "name": "陕西故事广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp.qtfm.cn/live/4875/64k.mp3"
+  ]
+ },
+ {
+  "name": "西安交通广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp-hw.qtfm.cn/live/1611/64k.mp3"
+  ]
+ },
+ {
+  "name": "榆林新闻综合广播",
+  "group": "陕西",
+  "urls": [
+   "https://lhttp.qingting.fm/live/5022410/64k.mp3"
+  ]
+ },
+ {
+  "name": "西安新闻广播",
+  "group": "陕西",
+  "urls": [
+   "http://stream3.xiancity.cn/1/sd/live.m3u8"
+  ]
+ },
+ {
+  "name": "西安交通旅游广播",
+  "group": "陕西",
+  "urls": [
+   "http://stream3.xiancity.cn/5/sd/live.m3u8"
+  ]
+ }
 ]

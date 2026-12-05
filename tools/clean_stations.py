@@ -151,23 +151,27 @@ def is_dead_relay(url):
     return "/api/stream/s/" in u or "satellitepull.cnr.cn" in u
 
 
-def is_playable_line(url):
-    """Only HLS/DASH streams are kept. Direct MP3/AAC feeds are labelled
-    '音频流' in the app and fail to play on phones, so they are dropped."""
+def is_playable_line(url, allow_direct=False):
+    """HLS/DASH is always kept. Direct MP3/AAC live feeds are kept only for
+    curated sources (allow_direct=True): the app plays them through a native
+    <audio> element and the APK proxy streams them without a read timeout.
+    Radio Browser entries stay HLS-only so unvetted MP3s do not flood in."""
     u = url.split("?", 1)[0].split("#", 1)[0].lower()
     if is_dead_relay(url):
         return False
     if u.endswith((".m3u8", ".mpd", ".m3u", ".pls", ".asx")):
         return True
+    if allow_direct and u.endswith((".mp3", ".aac", ".m4a", ".ogg", ".flac")):
+        return True
     # A few providers serve HLS from an extension-less endpoint.
     return "kbs-stream" in u
 
 
-def clean_lines(lines):
+def clean_lines(lines, allow_direct=False):
     result = []
     for line in lines:
         u = normalise(line)
-        if u and is_playable_line(u) and u not in result and len(result) < MAX_LINES:
+        if u and is_playable_line(u, allow_direct) and u not in result and len(result) < MAX_LINES:
             result.append(u)
     return result
 
@@ -226,7 +230,7 @@ def load_own(stations):
     with open(OWN, encoding="utf-8") as f:
         for item in json.load(f):
             name = str((item or {}).get("name") or "").strip()
-            urls = clean_lines((item or {}).get("urls") or [])
+            urls = clean_lines((item or {}).get("urls") or [], allow_direct=True)
             if name and urls:
                 add_station(stations, name, item.get("group") or group_of_name(name), urls, 0)
                 count += 1
