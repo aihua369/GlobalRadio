@@ -47,10 +47,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .brand { display: flex; align-items: center; gap: 11px; }
 .brand-mark {
   width: 36px; height: 36px; border-radius: 11px;
-  display: grid; place-items: center;
-  background: linear-gradient(140deg, var(--accent), #5568c8); color: #fff;
+  display: grid; place-items: center; overflow: hidden;
 }
-.brand-mark svg { width: 21px; height: 21px; }
+.brand-mark img { width: 100%; height: 100%; object-fit: contain; }
 .brand-text h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .5px; }
 .brand-text p { font-size: 11px; margin: 1px 0 0; color: var(--muted); }
 .icon-btn { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
@@ -190,7 +189,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .kind-tag { font-size: 10px; color: var(--accent); background: var(--accent-soft); border-radius: 5px; padding: 1px 5px; font-weight: 500; }
 .setting-hint { font-size: 11.5px; color: var(--muted); line-height: 1.6; margin: 6px 0 0; }
 .about-card { text-align: center; padding: 26px 10px; color: var(--muted); }
-.about-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--surface); display: grid; place-items: center; margin: 0 auto 10px; color: var(--accent); }
+.about-mark { width: 52px; height: 52px; border-radius: 12px; background: var(--surface); display: grid; place-items: center; margin: 0 auto 10px; overflow: hidden; }
+.about-mark img { width: 100%; height: 100%; object-fit: contain; }
 .about-card strong { display: block; color: var(--text); font-size: 14px; }
 .about-card span { font-size: 11px; }
 
