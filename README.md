@@ -1,7 +1,9 @@
-# 爱华电台 · 在线列表版 v2.8.0
+# 爱华电台 · 在线列表版 v2.9.0
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（482 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v2.9.0 更新**：更换应用图标为无文字的收音机旋钮设计（木质旋钮 + 橙色指针 + 蓝色声波 + **完整银色金属边框**，背景透明），PWA/主屏/通知栏图标同步更新。
+>
 > **v2.8.0 更新（重要修复）**：找到手机端「暂时无法播放」的真正原因——部分台把**裸 MP3/AAC 音频**包进 m3u8，桌面能下载但手机 WebView 的 hls.js 无法解码。现升级探活为**验证分片容器格式**（必须是 MPEG-TS 或 fMP4），据此永久删除 **153 个不可播台**（河南整组 26 个 + 喜马拉雅/蜻蜓/各省市音乐台）和 4 条失效线路，黑名单累计 188 条。用户截图反馈的台已全部清除。保留 **482 个实测可播台**，其中国家台 16、陕西 12。
 >
 > **v2.7.0 更新**：对全部 684 条播放线路做深度探活（验证 m3u8 内容 + 实际下载首个分片，失败项三轮复测确认），永久删除 **25 个不可播电台 + 30 条失效线路**并加入黑名单（每日自动清洗不会再补回）。陕西剔除 2 个失效台保留 14 个，国家台剔除失效的 KBS 保留 16 个。列表精简为 **635 个实测可播台**。
@@ -38,13 +40,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.8.0>，在 **Assets** 区点 `GlobalRadio-v2.8.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v2.9.0>，在 **Assets** 区点 `GlobalRadio-v2.9.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v2.8.0/GlobalRadio-v2.8.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v2.9.0/GlobalRadio-v2.9.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.8.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v2.9.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」

@@ -61,13 +61,15 @@ def decode_png(path):
             idat += chunk
         elif tag == b"IEND":
             break
-    if (bd, ct, inter) != (8, 2, 0):
-        raise ValueError("expected 8-bit RGB non-interlaced PNG, got %s" % ((bd, ct, inter),))
+    if (bd, inter) != (8, 0) or ct not in (2, 6):
+        raise ValueError("expected 8-bit RGB/RGBA non-interlaced PNG, got %s" % ((bd, ct, inter),))
+    has_alpha = ct == 6
+    bpp = 4 if has_alpha else 3
     raw = zlib.decompress(idat)
-    stride = w * 3
+    stride = w * bpp
     if len(raw) != (stride + 1) * h:
         raise ValueError("unexpected decompressed size")
-    pixels = bytearray(w * h * 3)
+    pixels = bytearray(w * h * bpp)
     prev = bytearray(stride)
     p = 0
     for y in range(h):
@@ -76,20 +78,20 @@ def decode_png(path):
         line = bytearray(raw[p:p + stride])
         p += stride
         if f == 1:                                     # Sub
-            for i in range(3, stride):
-                line[i] = (line[i] + line[i - 3]) & 255
+            for i in range(bpp, stride):
+                line[i] = (line[i] + line[i - bpp]) & 255
         elif f == 2:                                   # Up
             for i in range(stride):
                 line[i] = (line[i] + prev[i]) & 255
         elif f == 3:                                   # Average
             for i in range(stride):
-                a = line[i - 3] if i >= 3 else 0
+                a = line[i - bpp] if i >= bpp else 0
                 line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
         elif f == 4:                                   # Paeth
             for i in range(stride):
-                a = line[i - 3] if i >= 3 else 0
+                a = line[i - bpp] if i >= bpp else 0
                 b = prev[i]
-                c = prev[i - 3] if i >= 3 else 0
+                c = prev[i - bpp] if i >= bpp else 0
                 pp = a + b - c
                 pa, pb, pc = abs(pp - a), abs(pp - b), abs(pp - c)
                 pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
@@ -98,7 +100,18 @@ def decode_png(path):
             raise ValueError("unsupported row filter %d" % f)
         pixels[y * stride:(y + 1) * stride] = line
         prev = line
-    return w, h, pixels
+    if not has_alpha:
+        return w, h, pixels
+    # Composite RGBA onto white; the existing flood-fill later turns the white
+    # backdrop transparent while keeping white marks inside the dial.
+    rgb = bytearray(w * h * 3)
+    for i in range(w * h):
+        s = i * 4
+        d = i * 3
+        a = pixels[s + 3] / 255.0
+        for ch in range(3):
+            rgb[d + ch] = int(pixels[s + ch] * a + 255 * (1 - a))
+    return w, h, rgb
 
 
 # ── Locate the icon body ─────────────────────────────────────
@@ -118,8 +131,8 @@ def longest_run(flags, gap_tol=8):
 
 
 def find_bbox(w, h, rgb):
-    """Dark-pixel density picks the long continuous body run, ignoring the
-    faint corner watermarks (short, sparse runs)."""
+    """Non-white density picks the full body run INCLUDING the bright silver
+    rim. Using dark pixels alone crops the metal frame away."""
     step = 4
     cols, rows = [0] * w, [0] * h
     stride = w * 3
@@ -127,7 +140,9 @@ def find_bbox(w, h, rgb):
         base = y * stride
         for x in range(0, w, step):
             i = base + x * 3
-            if (rgb[i] * 299 + rgb[i + 1] * 587 + rgb[i + 2] * 114) // 1000 < 185:
+            r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
+            # "not near-white backdrop" — catches the light silver frame too
+            if min(r, g, b) < 238 or max(r, g, b) - min(r, g, b) > 20:
                 cols[x] += 1
                 rows[y] += 1
     col_hit = [c > (h // step) * 0.10 for c in cols]
@@ -162,7 +177,9 @@ def crop_square(w, h, rgb, bbox):
 def is_light(rgba, i):
     j = i * 4
     r, g, b = rgba[j], rgba[j + 1], rgba[j + 2]
-    return min(r, g, b) >= 195 and max(r, g, b) - min(r, g, b) <= 55
+    # Only knock out near-pure white backdrop. A bright SILVER rim (which is
+    # light but not white, and has a dark outline) must stay opaque.
+    return min(r, g, b) >= 244 and max(r, g, b) - min(r, g, b) <= 35
 
 
 def knock_out_background(side, rgba):
@@ -313,13 +330,10 @@ def main():
         print("image: %dx%d | KEEP-FRAME: full canvas, original composition" % (w, h))
     else:
         bbox = find_bbox(w, h, rgb)
-        # Inset the crop so the icon body (silver rim included) is blown up to
-        # fill the whole canvas; the dark drop shadow outside the rim falls
-        # outside the crop and disappears. This "bigger rim" approach is cleaner
-        # than trying to erase individual shadow pixels.
-        inset = 14
-        bbox = (bbox[0] + inset, bbox[1] + inset, bbox[2] - inset, bbox[3] - inset)
-        print("image: %dx%d | icon body bbox (inset %dpx): %s (watermarks outside)" % (w, h, inset, bbox))
+        # Keep the full detected body — the silver rim is part of the icon.
+        # No inset: cropping inward would cut off the outer metal frame.
+        inset = 0
+        print("image: %dx%d | icon body bbox (full frame kept): %s" % (w, h, bbox))
     side, cropped = crop_square(w, h, rgb, bbox)
     rgba = knock_out_background(side, cropped)
     opaque = sum(1 for i in range(side * side) if rgba[i * 4 + 3] > 8)
