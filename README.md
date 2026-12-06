@@ -69,6 +69,28 @@
 - 从旧版覆盖安装即可升级，包名 `com.aihua369.globalradio` 未变
 - v3.1.0 起可直接在 App 内「设置 → 检查更新」升级，无需手动下载
 
+## 订阅源与电台编辑（v3.2.0）
+
+**添加别人的源**：设置 → 订阅源 → 添加，粘贴链接即可。解析器支持以下格式：
+
+| 格式 | 示例 |
+| --- | --- |
+| 标准 radio.json | `{"radio":[{"name":"中国之声","region":"国家台","url":"https://…/index.m3u8"}]}` |
+| 纯数组 | `[{"name":"…","url":"…"}]`（也认 `title`） |
+| 清洗列表 | `{"stations":[{"name":"…","urls":["…","…"]}]}` |
+| 聚合接口 | `{"data":[{"name":"…","stream_url":"…","location":"…"}]}` |
+| 播放列表 | `m3u` / `m3u8` / `#EXTINF` 文本 |
+| 纯文本 | 每行 `名称,URL` 或 `名称 URL` |
+
+本仓库同时发布了一份可直接订阅的公开源（496 台，标准格式，别的 App 也能用）：
+
+<https://aihua369.github.io/GlobalRadio/radio.json>
+
+**编辑自己的列表**：长按任意电台 → 改名 / 增删线路 / 置顶 / 上移 / 删除，改动存本地立即生效。
+设置 → 导出我的电台 生成 `radio.json`，复制后放回仓库即可让别人订阅（自建源闭环）。
+
+**播放源检测**：设置 → 播放源检测，3 个并发，`HEAD` 优先，405/4xx/5xx 自动降级为 3 秒短超时 `GET`，HTML 响应判为死链；结果自动隐藏，可切换回显示。
+
 ## 数据源与启动逻辑
 
 1. **清洗列表（首选）**：App 优先加载 `radio_clean.json`（APK 内走 `api/radio_clean.json` 原生代理，从 GitHub Pages 拉取）。该文件由 `tools/clean_stations.py` 每日 02:00（北京时间）通过 GitHub Actions 自动生成。
