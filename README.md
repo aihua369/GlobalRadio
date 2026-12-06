@@ -1,7 +1,16 @@
-# 爱华电台 · 在线列表版 v3.1.0
+# 爱华电台 · 在线列表版 v3.2.0
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（496 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v3.2.0 更新（可编辑订阅版）**：
+> 1. **订阅源**：设置页可直接粘贴任意 `radio.json` / `m3u` / `txt` 链接，借用别人的电台表；APK 内由原生代理抓取，绕过跨域与 Referer 限制。可单独启用、停用、删除。
+> 2. **电台可编辑**：长按任意电台即可改名、增删/替换播放线路、置顶、上移、删除；改动存本地并立即生效，内置台同样适用。
+> 3. **播放源检测**（照搬常见方案并加固）：3 个并发，优先 `HEAD`，遇 405/4xx/5xx 自动降级为 3 秒短超时 `GET`，HTML 响应判为死链；检测结果自动隐藏，可在设置里改回显示。
+> 4. **导出 radio.json**：把当前列表导出为 `{radio:[{name,desc,region,url,radio_id}]}` 标准格式，复制后放回 GitHub，别人或别的 App 都能直接订阅。
+> 5. **多格式兼容**：数组 / `{radio:[]}` / `{stations:[]}` / `{data:[]}` / m3u / 纯文本「名称,URL」全部可解析，20 项解析与逻辑用例全部通过。
+>
+> 设计取舍：第三方源普遍存在**国内被墙、无 CORS 头、随时失效**三重问题，因此不直接在网页里 `fetch` 别人的 json，而是统一走 APK 原生代理；同时保留每日清洗的主列表作为兜底。
+>
 > **v3.1.0 更新**：新增**应用内自动升级**——启动后静默检查 `version.json`，有新版直接弹窗提示，点「立即更新」即下载 APK、**校验签名**后自动拉起系统安装器，无需再去浏览器下载。设置页新增「检查更新」入口并显示当前安装版本；下载进度实时显示，安装完成后重启即生效。
 >
 > **v3.0.0 更新**：恢复直连音频流播放（`<audio>` 原生 + APK 代理无限读取），陕西补全到 **25 个实测可播台**——新增咸阳综合、宝鸡综合、宝鸡交通旅游、渭南综合、渭南交通、安康综合、安康交通旅游音乐、汉中综合、陕西故事、西安交通、榆林新闻综合、西安新闻、西安交通旅游。移除已失效的 cooltv 备用源（返回 403 且携带旧台），并升级本地缓存键强制淘汰手机上的 23 台旧数据。
@@ -46,13 +55,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.1.0>，在 **Assets** 区点 `GlobalRadio-v3.1.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.2.0>，在 **Assets** 区点 `GlobalRadio-v3.2.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v3.1.0/GlobalRadio-v3.1.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v3.2.0/GlobalRadio-v3.2.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.1.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」

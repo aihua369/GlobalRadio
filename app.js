@@ -14,6 +14,12 @@
   // cooltv relay list (which showed old Shaanxi entries that no longer play).
   const CACHE_KEY = 'gr_station_cache_v3';
   const INVALID_KEY = 'gr_invalid_urls_v3';
+  // v3.2: user-owned layer sitting on top of every source.
+  const SOURCES_KEY = 'gr_sources_v2';   // user subscriptions (radio.json / m3u / txt)
+  const EDITS_KEY = 'gr_edits_v2';       // per-station local rename + line edits
+  const HIDDEN_KEY = 'gr_hidden_v2';     // stations the user removed locally
+  const ORDER_KEY = 'gr_order_v2';       // manual ordering (uuid list)
+  const DEAD_KEY = 'gr_show_dead';       // show stations known to be dead
 
   const KIND_LABEL = {
     hls: 'HLS', dash: 'DASH', playlist: '播放列表', direct: '音频流'
@@ -46,7 +52,15 @@
     volume: 80,
     invalid: {},                  // url -> true
     loading: false,
-    region: ''                    // detected province, shown first in groups
+    region: '',                   // detected province, shown first in groups
+    // ── user layer (v3.2) ──
+    sources: [],                  // [{id,name,url,enabled,count,time,error}]
+    subs: [],                     // stations contributed by enabled sources
+    edits: {},                    // uuid -> {name, lines[]}
+    hidden: {},                   // uuid -> true (removed by the user)
+    order: [],                    // uuid order after manual moves
+    showDead: false,              // show stations marked invalid
+    probing: false
   };
 
   /* ── Small helpers ────────────────────────────────────── */
@@ -131,7 +145,7 @@
    * window.GlobalRadioUpdate(). The PWA itself updates through the service
    * worker, so this block stays dormant in a browser. */
 
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '3.2.0';
   const SKIP_UPDATE_KEY = 'gr_skip_update';
   const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
   const updateState = { info: null, phase: 'idle', busy: false, auto: false };
@@ -402,12 +416,60 @@
 
   let BUILTIN = SNAPSHOT.slice();
 
-  function allStations() {
-    return BUILTIN.filter(function (s) { return state.group === '全部' || s.group === state.group; })
+  /* The user's own layer on top of every source: local rename, custom lines,
+   * local removal and manual ordering all funnel through here. */
+  function applyUserLayer(list) {
+    const out = [];
+    const seen = {};
+    list.forEach(function (s) {
+      if (state.hidden[s.uuid]) return;
+      const e = state.edits[s.uuid];
+      if (e) {
+        if (e.name) s.name = String(e.name).slice(0, 40);
+        const lines = (e.lines || []).filter(Boolean);
+        if (lines.length) {
+          s.lines = lines.slice(0, 6);
+          s.url = s.lines[0];
+          s.kind = detectKind(s.url);
+          s.hls = s.kind === 'hls' ? 1 : 0;
+        }
+      }
+      // A subscription may repeat a built-in station: the first copy wins, so
+      // the bundled list always takes precedence over third-party sources.
+      if (seen[s.url]) return;
+      seen[s.url] = true;
+      if (!s.valid && !state.showDead) return;
+      out.push(s);
+    });
+    if (!state.order.length) return out;
+    const pos = {};
+    state.order.forEach(function (u, i) { pos[u] = i; });
+    return out.sort(function (a, b) {
+      const pa = pos[a.uuid];
+      const pb = pos[b.uuid];
+      return (pa === undefined ? 1e9 : pa) - (pb === undefined ? 1e9 : pb);
+    });
+  }
+
+  function poolStations() {
+    const inGroup = function (s) { return state.group === '全部' || s.group === state.group; };
+    return BUILTIN.filter(inGroup)
+      .concat(state.subs.filter(inGroup))
       .concat(state.customs);
   }
 
+  function allStations() {
+    return applyUserLayer(poolStations());
+  }
+
+  /* Every station currently known, ignoring the active group filter — used by
+   * probing and export so nothing outside the visible tab is skipped. */
+  function everyStation() {
+    return BUILTIN.concat(state.subs).concat(state.customs);
+  }
+
   function subOf(s) {
+    if (s.src) return s.src;
     if (s.custom) return '我的订阅';
     if (!s.valid) return '暂时无法播放';
     if (state.group === '全部' && s.group) return s.group;
@@ -471,6 +533,405 @@
     return list;
   }
 
+  /* ── User subscriptions (radio.json / m3u / txt) ───────── */
+
+  function isHttpUrl(u) { return /^https?:\/\//i.test(String(u || '')); }
+
+  /** Fetch a subscription body. Inside the APK it goes through the native
+   *  proxy, so hosts without CORS headers (most of them) still work; in a
+   *  browser we can only try directly. */
+  async function fetchSourceBody(url) {
+    const target = nativeBridge ? './api/proxy?url=' + encodeURIComponent(url) : url;
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, 15000);
+    try {
+      const resp = await fetch(target, { cache: 'no-store', signal: ctrl.signal });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return await resp.text();
+    } catch (e) {
+      // A browser cannot read most third-party hosts; the APK proxies them.
+      if (!nativeBridge) throw new Error('网页版受跨域限制，请用 App');
+      throw e;
+    } finally { clearTimeout(timer); }
+  }
+
+  /** Accept every station layout seen in the wild. */
+  function parseJsonStations(json) {
+    let arr = null;
+    if (Array.isArray(json)) arr = json;
+    else if (json && Array.isArray(json.radio)) arr = json.radio;         // FmRadio style
+    else if (json && Array.isArray(json.stations)) arr = json.stations;   // our clean list
+    else if (json && Array.isArray(json.data)) arr = json.data;           // cooltv style
+    if (!arr) return [];
+    const out = [];
+    arr.forEach(function (item) {
+      try {
+        if (!item || typeof item !== 'object') return;
+        const name = String(item.name || item.title || '').trim();
+        if (!name) return;
+        const raw = item.urls || item.url || item.stream_url || item.src || '';
+        const parts = Array.isArray(raw) ? raw : String(raw).split(';');
+        const lines = [];
+        parts.forEach(function (u) {
+          const v = normaliseLine(u) || (isHttpUrl(u) ? String(u).trim() : '');
+          if (v && lines.indexOf(v) < 0 && lines.length < 6) lines.push(v);
+        });
+        if (!lines.length) return;
+        const group = String(item.group || item.region || item.location || item.desc || '').trim();
+        out.push({ name: name, url: lines[0], lines: lines.slice(1), group: group || '我的订阅' });
+      } catch (e) { /* skip one bad entry */ }
+    });
+    return out;
+  }
+
+  function parseAnySource(body) {
+    const text = String(body || '').trim();
+    if (!text) return [];
+    if (text.charAt(0) === '{' || text.charAt(0) === '[') {
+      let json = null;
+      try { json = JSON.parse(text); } catch (e) { return []; }
+      return parseJsonStations(json);
+    }
+    // m3u / m3u8 / plain "name,url" text
+    return parseSubscriptionText(text).map(function (x) {
+      return { name: x.name, url: x.url, lines: [], group: '' };
+    });
+  }
+
+  function dedupeByUrl(list) {
+    const seen = {};
+    return list.filter(function (s) {
+      if (seen[s.url]) return false;
+      seen[s.url] = true;
+      return true;
+    });
+  }
+
+  function sourceId() {
+    return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function saveSources() { save(SOURCES_KEY, state.sources); }
+
+  /** Pull every enabled subscription and rebuild state.subs. A failing source
+   *  only marks itself, it never breaks the rest of the list. */
+  async function loadSubs() {
+    const enabled = state.sources.filter(function (s) { return s.enabled; });
+    if (!enabled.length) {
+      state.subs = [];
+      renderSources();
+      return;
+    }
+    let subs = [];
+    for (let i = 0; i < enabled.length; i++) {
+      const src = enabled[i];
+      try {
+        const body = await fetchSourceBody(src.url);
+        const items = parseAnySource(body);
+        if (!items.length) throw new Error('没有解析到电台');
+        items.forEach(function (it) {
+          const s = makeStation(it.name, it.url, false,
+            it.group || src.name, true, it.lines || []);
+          s.src = src.name;
+          subs.push(s);
+        });
+        src.count = items.length;
+        src.error = '';
+      } catch (e) {
+        src.error = (e && e.message) ? String(e.message).slice(0, 40) : '加载失败';
+      }
+    }
+    state.subs = dedupeByUrl(subs);
+    saveSources();
+    renderSources();
+  }
+
+  function renderSources() {
+    const el = $('#source-list');
+    if (!el) return;
+    const builtin = '<div class="custom-item source-item">' +
+      '<div class="custom-info">' +
+        '<strong>爱华官方列表</strong>' +
+        '<small>' + BUILTIN.length + ' 个电台 · 每日自动清洗</small>' +
+      '</div><span class="kind-tag">内置</span></div>';
+    const rows = state.sources.map(function (s) {
+      const status = !s.enabled ? '已停用'
+        : (s.error ? '加载失败：' + esc(s.error) : (s.count || 0) + ' 个电台');
+      return '<div class="custom-item source-item" data-source="' + esc(s.id) + '">' +
+        '<div class="custom-info">' +
+          '<strong>' + esc(s.name) + '</strong>' +
+          '<small' + (s.enabled && !s.error ? '' : ' class="is-off"') + '>' + status + '</small>' +
+        '</div>' +
+        '<button class="ghost-btn small" data-src-action="toggle" type="button">' +
+          (s.enabled ? '停用' : '启用') + '</button>' +
+        '<button class="ghost-btn small" data-src-action="remove" type="button">删除</button>' +
+      '</div>';
+    }).join('');
+    const hint = state.sources.length ? ''
+      : '<p class="setting-hint">上面是内置列表；下面是别人的源。粘贴 radio.json 链接就能借用别人的电台表。</p>';
+    el.innerHTML = builtin + rows + hint;
+  }
+
+  async function addSource() {
+    const url = await askText('添加订阅源', 'https://…/radio.json', '',
+      '支持 radio.json（数组 / radio / stations 结构）、m3u/m3u8、TXT 列表');
+    if (url == null) return;
+    const u = url.trim();
+    if (!isHttpUrl(u)) { toast('请填写 http(s) 开头的链接'); return; }
+    if (state.sources.some(function (s) { return s.url === u; })) { toast('这个源已经添加过了'); return; }
+    const src = { id: sourceId(), name: hostOf(u) || '订阅源', url: u, enabled: true, count: 0, error: '' };
+    state.sources.push(src);
+    saveSources();
+    renderSources();
+    toast('正在读取订阅源…');
+    await loadSubs();
+    renderGroups();
+    refreshLists();
+    const saved = state.sources.filter(function (s) { return s.id === src.id; })[0];
+    if (saved && saved.error) toast('订阅失败：' + saved.error);
+    else toast('已添加 · ' + ((saved && saved.count) || 0) + ' 个电台');
+  }
+
+  async function toggleSource(id) {
+    const src = state.sources.filter(function (s) { return s.id === id; })[0];
+    if (!src) return;
+    src.enabled = !src.enabled;
+    saveSources();
+    await loadSubs();
+    renderGroups();
+    refreshLists();
+    toast(src.enabled ? '已启用' : '已停用');
+  }
+
+  function removeSource(id) {
+    state.sources = state.sources.filter(function (s) { return s.id !== id; });
+    saveSources();
+    loadSubs().then(function () { renderGroups(); refreshLists(); });
+    toast('已删除订阅源');
+  }
+
+  function restoreHidden() {
+    const n = Object.keys(state.hidden).length;
+    if (!n) { toast('没有需要恢复的电台'); return; }
+    state.hidden = {};
+    save(HIDDEN_KEY, state.hidden);
+    refreshLists();
+    renderGroups();
+    toast('已恢复 ' + n + ' 个电台');
+  }
+
+  /* ── Modal text input (window.prompt is disabled in the WebView) ── */
+
+  let askResolve = null;
+
+  function askText(title, placeholder, value, note) {
+    return new Promise(function (resolve) {
+      askResolve = resolve;
+      $('#input-title').textContent = title;
+      const input = $('#input-value');
+      input.value = value || '';
+      input.placeholder = placeholder || '';
+      $('#input-note').textContent = note || '';
+      const sheet = $('#input-sheet');
+      sheet.classList.add('is-open');
+      sheet.setAttribute('aria-hidden', 'false');
+      setTimeout(function () {
+        try { input.focus(); input.select(); } catch (e) { /* keyboard may be slow */ }
+      }, 150);
+    });
+  }
+
+  function closeAsk(result) {
+    const sheet = $('#input-sheet');
+    sheet.classList.remove('is-open');
+    sheet.setAttribute('aria-hidden', 'true');
+    const fn = askResolve;
+    askResolve = null;
+    if (fn) fn(result);
+  }
+
+  /* ── Station editor ───────────────────────────────────── */
+
+  let editing = null;
+
+  function openEdit(s) {
+    if (!s) return;
+    editing = s;
+    $('#edit-name').value = s.name;
+    const lines = (s.lines && s.lines.length) ? s.lines : [s.url];
+    $('#edit-lines').value = lines.join('\n');
+    const sheet = $('#edit-sheet');
+    sheet.classList.add('is-open');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeEdit() {
+    const sheet = $('#edit-sheet');
+    sheet.classList.remove('is-open');
+    sheet.setAttribute('aria-hidden', 'true');
+    editing = null;
+  }
+
+  function saveEdit() {
+    const s = editing;
+    if (!s) return;
+    const name = $('#edit-name').value.trim().slice(0, 40);
+    if (!name) { toast('名称不能为空'); return; }
+    const lines = $('#edit-lines').value.split(/\r?\n/)
+      .map(function (x) { return x.trim(); })
+      .filter(function (x) { return isHttpUrl(x); })
+      .slice(0, 6);
+    if (!lines.length) { toast('至少要有一条 http(s) 线路'); return; }
+    state.edits[s.uuid] = { name: name, lines: lines };
+    save(EDITS_KEY, state.edits);
+    s.name = name;
+    s.lines = lines;
+    s.url = lines[0];
+    s.kind = detectKind(s.url);
+    s.hls = s.kind === 'hls' ? 1 : 0;
+    if (state.current && state.current.uuid === s.uuid) {
+      state.current.name = name;
+      state.current.lines = lines;
+    }
+    closeEdit();
+    renderGroups();
+    refreshLists();
+    toast('已保存');
+  }
+
+  function deleteEditing() {
+    const s = editing;
+    if (!s) return;
+    state.hidden[s.uuid] = true;
+    state.favorites = state.favorites.filter(function (f) { return f.uuid !== s.uuid; });
+    save(HIDDEN_KEY, state.hidden);
+    save('gr_favorites', state.favorites);
+    if (state.current && state.current.uuid === s.uuid) {
+      pause();
+      state.current = null;
+      renderPlayState();
+    }
+    closeEdit();
+    refreshLists();
+    renderGroups();
+    toast('已删除，设置里可以恢复');
+  }
+
+  /** 'top' pins the station, 'up' swaps it with the previous one. */
+  function moveEditing(mode) {
+    const s = editing;
+    if (!s) return;
+    const ids = everyStation().map(function (x) { return x.uuid; });
+    state.order = state.order.length
+      ? state.order.filter(function (u) { return ids.indexOf(u) >= 0; })
+      : ids.slice();
+    ids.forEach(function (u) { if (state.order.indexOf(u) < 0) state.order.push(u); });
+    const i = state.order.indexOf(s.uuid);
+    if (i < 0) return;
+    if (mode === 'top') {
+      state.order.splice(i, 1);
+      state.order.unshift(s.uuid);
+    } else {
+      if (i === 0) { toast('已经在最前面了'); return; }
+      state.order.splice(i, 1);
+      state.order.splice(i - 1, 0, s.uuid);
+    }
+    save(ORDER_KEY, state.order);
+    refreshLists();
+    toast(mode === 'top' ? '已置顶' : '已上移');
+  }
+
+  /* ── Playback-source probe: HEAD, then a short ranged GET ── */
+
+  async function probeOne(url) {
+    try {
+      const resp = await fetch('./api/probe?url=' + encodeURIComponent(url), { cache: 'no-store' });
+      if (!resp.ok) return false;
+      const data = await resp.json();
+      return !!data.ok;
+    } catch (e) { return false; }
+  }
+
+  async function probeAll() {
+    if (state.probing) return;
+    if (!nativeBridge) { toast('播放源检测仅在 App 内可用'); return; }
+    const list = applyUserLayer(everyStation()).filter(function (s) { return !state.hidden[s.uuid]; });
+    if (!list.length) { toast('没有可检测的电台'); return; }
+    state.probing = true;
+    const btn = $('#btn-probe');
+    btn.disabled = true;
+    btn.textContent = '检测中…';
+    $('#probe-bar').hidden = false;
+    $('#probe-fill').style.width = '0%';
+    let done = 0, dead = 0;
+    const queue = list.slice();
+    const worker = async function () {
+      while (queue.length) {
+        const s = queue.shift();
+        const ok = await probeOne(s.url);
+        done++;
+        if (!ok) {
+          if (!state.invalid[s.url]) { state.invalid[s.url] = true; dead++; }
+          s.valid = false;
+        } else if (state.invalid[s.url]) {
+          delete state.invalid[s.url];
+          s.valid = true;
+        }
+        $('#probe-fill').style.width = Math.round(done * 100 / list.length) + '%';
+        $('#probe-hint').textContent = '已检测 ' + done + '/' + list.length + ' · 失效 ' + dead;
+      }
+    };
+    const workers = [];
+    for (let i = 0; i < 3; i++) workers.push(worker());
+    await Promise.all(workers);
+    save(INVALID_KEY, state.invalid);
+    state.probing = false;
+    btn.disabled = false;
+    btn.textContent = '开始检测';
+    refreshLists();
+    toast('检测完成 · 失效 ' + dead + ' 个');
+  }
+
+  /* ── Export the editable list as a portable radio.json ── */
+
+  function exportRadioJson() {
+    const list = applyUserLayer(everyStation());
+    const radio = list.map(function (s, i) {
+      return {
+        name: s.name,
+        desc: KIND_LABEL[s.kind] || 'radio',
+        region: s.group || '其它',
+        url: s.url,
+        img_url: '',
+        radio_id: 'aihua-' + (i + 1)
+      };
+    });
+    $('#export-text').value = JSON.stringify({ radio: radio }, null, 2);
+    const sheet = $('#export-sheet');
+    sheet.classList.add('is-open');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
+
+  function copyExport() {
+    const text = $('#export-text').value || '';
+    if (!text) { toast('还没有内容'); return; }
+    if (nativeBridge && typeof nativeBridge.copyText === 'function') {
+      try { nativeBridge.copyText(text); toast('已复制 ' + text.length + ' 字符'); return; }
+      catch (e) { /* fall through */ }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(function () { toast('已复制到剪贴板'); })
+        .catch(function () {
+          $('#export-text').select();
+          toast('请长按文本框全选复制');
+        });
+    } else {
+      $('#export-text').select();
+      toast('请长按文本框全选复制');
+    }
+  }
+
   function sourceLabel() {
     const names = { clean: '清洗列表', remote: '在线列表', cache: '本地缓存', snapshot: '预置列表', fallback: '应急列表' };
     const time = state.sourceTime ? ' · ' + state.sourceTime : '';
@@ -480,15 +941,16 @@
   function renderGroups() {
     const el = $('#group-tabs');
     if (!el) return;
+    const pool = BUILTIN.concat(state.subs).concat(state.customs);
     const groups = ['全部'];
     // National stations always sit second; the listener's own province third.
     const preferred = ['国家台'];
     if (state.region && state.region !== '国家台') preferred.push(state.region);
     preferred.forEach(function (g) {
-      const exists = BUILTIN.concat(state.customs).some(function (s) { return s.group === g; });
+      const exists = pool.some(function (s) { return s.group === g; });
       if (exists && groups.indexOf(g) < 0) groups.push(g);
     });
-    BUILTIN.concat(state.customs).forEach(function (s) {
+    pool.forEach(function (s) {
       if (s.group && groups.indexOf(s.group) < 0) groups.push(s.group);
     });
     if (groups.indexOf(state.group) < 0) state.group = '全部';
@@ -1143,8 +1605,12 @@
     });
   }
 
+  let lastLongPress = 0;
+
   function bindList(el, source) {
     el.addEventListener('click', function (event) {
+      // A long press opens the editor; do not also start playback.
+      if (Date.now() - lastLongPress < 700) return;
       const card = event.target.closest('.station');
       if (!card) return;
       const list = listFor(source);
@@ -1152,6 +1618,49 @@
       if (!s) return;
       if (event.target.closest('[data-action="fav"]')) { event.stopPropagation(); toggleFav(s); return; }
       playStation(s, list, Number(card.dataset.index));
+    });
+
+    // Long press (or right-click on desktop) opens the station editor.
+    let timer = null, moved = false, sx = 0, sy = 0;
+    const cancel = function () { clearTimeout(timer); timer = null; };
+    el.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const startTarget = e.target;
+      sx = touch.clientX;
+      sy = touch.clientY;
+      moved = false;
+      cancel();
+      timer = setTimeout(function () {
+        if (moved) return;
+        const card = startTarget && startTarget.closest ? startTarget.closest('.station') : null;
+        if (!card) return;
+        const s = listFor(source)[Number(card.dataset.index)];
+        if (!s) return;
+        lastLongPress = Date.now();
+        haptic();
+        openEdit(s);
+      }, 550);
+    }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      const touch = e.touches[0];
+      if (!touch) return;
+      if (Math.abs(touch.clientX - sx) > 12 || Math.abs(touch.clientY - sy) > 12) {
+        moved = true;
+        cancel();
+      }
+    }, { passive: true });
+    el.addEventListener('touchend', cancel, { passive: true });
+    el.addEventListener('touchcancel', cancel, { passive: true });
+    el.addEventListener('contextmenu', function (e) {
+      const card = e.target.closest('.station');
+      if (!card) return;
+      e.preventDefault();
+      const s = listFor(source)[Number(card.dataset.index)];
+      if (s) {
+        lastLongPress = Date.now();
+        openEdit(s);
+      }
     });
   }
 
@@ -1175,7 +1684,14 @@
       renderStations();
     });
 
-    $('#btn-refresh').addEventListener('click', function () { loadStations(true); });
+    $('#btn-refresh').addEventListener('click', function () {
+      loadStations(true).then(function () {
+        return loadSubs();
+      }).then(function () {
+        renderGroups();
+        refreshLists();
+      }).catch(function () { /* keep whatever is on screen */ });
+    });
 
     const search = $('#station-search');
     search.addEventListener('input', function () {
@@ -1276,6 +1792,64 @@
       if (btn) removeCustom(btn.dataset.remove);
     });
 
+    // ── subscriptions, editor, probe, export (v3.2) ──
+    $('#btn-add-source').addEventListener('click', function () { addSource(); });
+    $('#btn-restore').addEventListener('click', restoreHidden);
+    $('#source-list').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-src-action]');
+      if (!btn) return;
+      const row = e.target.closest('[data-source]');
+      if (!row) return;
+      if (btn.dataset.srcAction === 'toggle') toggleSource(row.dataset.source);
+      else removeSource(row.dataset.source);
+    });
+
+    $('#btn-probe').addEventListener('click', function () { probeAll(); });
+    $('#set-dead').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-dead]');
+      if (!btn) return;
+      state.showDead = btn.dataset.dead === 'show';
+      save(DEAD_KEY, state.showDead);
+      $$('#set-dead button').forEach(function (b) {
+        b.classList.toggle('is-selected', b.dataset.dead === btn.dataset.dead);
+      });
+      refreshLists();
+    });
+
+    const exportSheet = $('#export-sheet');
+    const closeExport = function () {
+      exportSheet.classList.remove('is-open');
+      exportSheet.setAttribute('aria-hidden', 'true');
+    };
+    $('#btn-export').addEventListener('click', exportRadioJson);
+    $('#btn-export-copy').addEventListener('click', copyExport);
+    $('#btn-export-close').addEventListener('click', closeExport);
+    $('#btn-export-done').addEventListener('click', closeExport);
+    exportSheet.addEventListener('click', function (e) {
+      if (e.target === exportSheet) closeExport();
+    });
+
+    $('#btn-edit-save').addEventListener('click', saveEdit);
+    $('#btn-edit-del').addEventListener('click', deleteEditing);
+    $('#btn-edit-top').addEventListener('click', function () { moveEditing('top'); });
+    $('#btn-edit-up').addEventListener('click', function () { moveEditing('up'); });
+    $('#btn-edit-close').addEventListener('click', closeEdit);
+    $('#btn-edit-cancel').addEventListener('click', closeEdit);
+    $('#edit-sheet').addEventListener('click', function (e) {
+      if (e.target === $('#edit-sheet')) closeEdit();
+    });
+
+    const inputSheet = $('#input-sheet');
+    $('#btn-input-ok').addEventListener('click', function () { closeAsk($('#input-value').value); });
+    $('#btn-input-cancel').addEventListener('click', function () { closeAsk(null); });
+    $('#btn-input-close').addEventListener('click', function () { closeAsk(null); });
+    inputSheet.addEventListener('click', function (e) {
+      if (e.target === inputSheet) closeAsk(null);
+    });
+    $('#input-value').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); closeAsk($('#input-value').value); }
+    });
+
     // In-app update: check -> download -> system installer.
     $('#btn-check-update').addEventListener('click', function () { checkUpdate(false); });
     $('#btn-update-now').addEventListener('click', function () {
@@ -1367,6 +1941,17 @@
     state.settings = Object.assign({ theme: 'dark' }, load('gr_settings', {}));
     state.invalid = load(INVALID_KEY, {});
     if (!state.invalid || typeof state.invalid !== 'object') state.invalid = {};
+    // user layer (v3.2)
+    state.sources = load(SOURCES_KEY, []);
+    if (!Array.isArray(state.sources)) state.sources = [];
+    state.sources = state.sources.filter(function (s) { return s && s.url; });
+    state.edits = load(EDITS_KEY, {});
+    if (!state.edits || typeof state.edits !== 'object') state.edits = {};
+    state.hidden = load(HIDDEN_KEY, {});
+    if (!state.hidden || typeof state.hidden !== 'object') state.hidden = {};
+    state.order = load(ORDER_KEY, []);
+    if (!Array.isArray(state.order)) state.order = [];
+    state.showDead = !!load(DEAD_KEY, false);
     const vol = Number(load('gr_volume', 80));
     state.volume = isNaN(vol) ? 80 : Math.min(100, Math.max(0, vol));
 
@@ -1377,6 +1962,10 @@
     $('#audio').volume = state.volume / 100;
     updateTimerLabel();
     renderCustoms();
+    renderSources();
+    $$('#set-dead button').forEach(function (b) {
+      b.classList.toggle('is-selected', (b.dataset.dead === 'show') === state.showDead);
+    });
     renderGroups();
     refreshLists();
     renderPlayState();
@@ -1384,7 +1973,12 @@
     initUpdate();
     switchTab('stations');
     registerServiceWorker();
-    loadStations(false);
+    loadStations(false).then(function () {
+      return loadSubs();
+    }).then(function () {
+      renderGroups();
+      refreshLists();
+    }).catch(function () { /* subscriptions are optional */ });
     detectRegion();
   }
 

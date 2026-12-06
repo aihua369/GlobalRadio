@@ -98,19 +98,47 @@
       <div class="settings-group">
         <h3>订阅源</h3>
         <div class="setting-row">
-          <div class="setting-label"><strong>导入电台</strong><small>从剪贴板或 TXT 文件添加</small></div>
+          <div class="setting-label"><strong>添加订阅源</strong><small>粘贴 radio.json / m3u / txt 链接</small></div>
+          <button class="solid-btn small" id="btn-add-source" type="button">
+            <svg><use href="#i-plus"/></svg> 添加
+          </button>
+        </div>
+        <div id="source-list" class="custom-list"></div>
+        <div class="setting-row">
+          <div class="setting-label"><strong>本地导入</strong><small>从剪贴板或 TXT 文件添加</small></div>
           <button class="solid-btn small" id="btn-import" type="button">
-            <svg><use href="#i-plus"/></svg> 导入
+            <svg><use href="#i-file"/></svg> 导入
           </button>
         </div>
         <div id="custom-list" class="custom-list"></div>
+        <button class="ghost-btn export-btn" id="btn-export" type="button">导出我的电台（radio.json）</button>
+        <button class="ghost-btn export-btn" id="btn-restore" type="button">恢复我删除的电台</button>
+      </div>
+
+      <div class="settings-group">
+        <h3>播放源检测</h3>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>失效源检查</strong>
+            <small id="probe-hint">3 个并发，HEAD 不通自动改用短超时 GET</small>
+          </div>
+          <button class="solid-btn small" id="btn-probe" type="button">开始检测</button>
+        </div>
+        <div class="probe-bar" id="probe-bar" hidden><div class="probe-fill" id="probe-fill"></div></div>
+        <div class="setting-row">
+          <div class="setting-label"><strong>已失效电台</strong><small>检测或播放失败后的显示方式</small></div>
+          <div class="segmented" id="set-dead">
+            <button data-dead="hide" class="is-selected" type="button">隐藏</button>
+            <button data-dead="show" type="button">显示</button>
+          </div>
+        </div>
       </div>
 
       <div class="settings-group">
         <h3>更新</h3>
         <div class="setting-row">
           <div class="setting-label">
-            <strong>当前版本 <span id="app-version">v3.1.0</span></strong>
+            <strong>当前版本 <span id="app-version">v3.2.0</span></strong>
             <small id="update-hint">从服务器检查最新版本</small>
           </div>
           <button class="solid-btn small" id="btn-check-update" type="button">
@@ -132,7 +160,7 @@
       <div class="about-card">
         <div class="about-mark"><img src="./icons/icon-192.png" alt="爱华电台"></div>
         <strong>爱华电台</strong>
-        <span id="about-version">v3.1.0 · 在线列表版</span>
+        <span id="about-version">v3.2.0 · 可编辑订阅版</span>
       </div>
     </section>
 
@@ -234,6 +262,52 @@
       <div class="message-foot">
         <button class="ghost-btn" id="btn-update-later" type="button">以后再说</button>
         <button class="solid-btn" id="btn-update-now" type="button">立即更新</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="import-sheet" id="input-sheet" aria-hidden="true">
+    <div class="import-panel">
+      <div class="import-grab"></div>
+      <div class="import-head"><strong id="input-title">输入</strong><button id="btn-input-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <input class="field-input" id="input-value" type="text" autocomplete="off" spellcheck="false">
+      <p class="setting-hint" id="input-note"></p>
+      <div class="message-foot">
+        <button class="ghost-btn" id="btn-input-cancel" type="button">取消</button>
+        <button class="solid-btn" id="btn-input-ok" type="button">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="import-sheet" id="edit-sheet" aria-hidden="true">
+    <div class="import-panel">
+      <div class="import-grab"></div>
+      <div class="import-head"><strong>编辑电台</strong><button id="btn-edit-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <label class="field-label" for="edit-name">电台名称</label>
+      <input class="field-input" id="edit-name" type="text" maxlength="40" autocomplete="off">
+      <label class="field-label" for="edit-lines">播放线路（每行一条，第一条优先）</label>
+      <textarea class="field-input field-area" id="edit-lines" rows="4" spellcheck="false" autocapitalize="off"></textarea>
+      <div class="edit-ops">
+        <button class="ghost-btn" id="btn-edit-top" type="button">置顶</button>
+        <button class="ghost-btn" id="btn-edit-up" type="button">上移</button>
+        <button class="ghost-btn danger" id="btn-edit-del" type="button">删除电台</button>
+      </div>
+      <div class="message-foot">
+        <button class="ghost-btn" id="btn-edit-cancel" type="button">取消</button>
+        <button class="solid-btn" id="btn-edit-save" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="import-sheet" id="export-sheet" aria-hidden="true">
+    <div class="import-panel">
+      <div class="import-grab"></div>
+      <div class="import-head"><strong>导出 radio.json</strong><button id="btn-export-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <p class="setting-hint">格式兼容常见第三方电台源（name / desc / region / url）。复制后可放到 GitHub 仓库，别人或别的 App 都能直接订阅。</p>
+      <textarea class="field-input field-area" id="export-text" rows="7" readonly spellcheck="false"></textarea>
+      <div class="message-foot">
+        <button class="ghost-btn" id="btn-export-copy" type="button">复制全部</button>
+        <button class="solid-btn" id="btn-export-done" type="button">完成</button>
       </div>
     </div>
   </div>

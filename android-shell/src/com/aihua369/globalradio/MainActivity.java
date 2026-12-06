@@ -540,8 +540,136 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static byte[] readAll(InputStream in) throws IOException {
+    private static boolean isHttpUrl(String u) {
+        return u != null && (u.startsWith("http://") || u.startsWith("https://")) && u.length() < 2048;
+    }
+
+    /** Native headers for both proxy and probe: some stream hosts reject the
+     *  WebView origin or a bare UA, so send a realistic pair. */
+    private static void setFetchHeaders(HttpURLConnection conn, String target) {
+        conn.setRequestProperty("User-Agent",
+                "Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
+        try {
+            Uri u = Uri.parse(target);
+            String host = u.getHost();
+            if (host != null && !host.contains("cnr.cn")) {
+                conn.setRequestProperty("Referer", u.getScheme() + "://" + host + "/");
+            } else if (host != null) {
+                conn.setRequestProperty("Referer", "http://app.cctv.com/");
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private static byte[] readLimited(InputStream in, int limit) throws IOException {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n, total = 0;
+        while ((n = in.read(buf)) > 0) {
+            total += n;
+            if (total > limit) throw new IOException("too large");
+            out.write(buf, 0, n);
+        }
+        return out.toByteArray();
+    }
+
+    /** Text proxy for user subscriptions (radio.json / m3u / txt). Natively
+     *  fetched so a third-party host with no CORS headers still works. */
+    private WebResourceResponse proxyText(String target) {
+        if (!isHttpUrl(target)) return jsonResponse("{\"ok\":false,\"error\":\"bad url\"}", 400);
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(target).openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
+            conn.setRequestMethod("GET");
+            conn.setInstanceFollowRedirects(true);
+            setFetchHeaders(conn, target);
+            conn.setRequestProperty("Accept", "application/json, text/plain, */*");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 400) {
+                return jsonResponse("{\"ok\":false,\"error\":\"http " + code + "\"}", 502);
+            }
+            String type = conn.getContentType();
+            if (type == null || type.isEmpty()) type = "text/plain";
+            InputStream in = conn.getInputStream();
+            // A subscription list is small; refuse anything that looks like a
+            // runaway download rather than exhausting the heap.
+            byte[] bytes = readLimited(in, 4 * 1024 * 1024);
+            in.close();
+            Map<String, String> headers = corsHeaders();
+            headers.put("Access-Control-Expose-Headers", "Content-Length");
+            return new WebResourceResponse(type, "UTF-8", 200, "OK", headers,
+                    new ByteArrayInputStream(bytes));
+        } catch (Exception e) {
+            return jsonResponse("{\"ok\":false,\"error\":\"network\"}", 502);
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /** Probe one playback URL: HEAD first (cheap), fall back to a short ranged
+     *  GET when the host rejects HEAD. HTML responses count as dead. */
+    private WebResourceResponse probeUrl(String target) {
+        JSONObject out = new JSONObject();
+        HttpURLConnection conn = null;
+        try {
+            out.put("ok", false);
+            if (!isHttpUrl(target)) {
+                out.put("error", "bad url");
+                return jsonResponse(out.toString(), 200);
+            }
+            conn = (HttpURLConnection) new URL(target).openConnection();
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setRequestMethod("HEAD");
+            conn.setInstanceFollowRedirects(true);
+            setFetchHeaders(conn, target);
+            int code = conn.getResponseCode();
+            String type = conn.getContentType();
+            String method = "head";
+            // 4xx/5xx and "method not allowed" style answers: retry with GET.
+            if (code < 200 || code >= 400) {
+                conn.disconnect();
+                conn = null;
+                conn = (HttpURLConnection) new URL(target).openConnection();
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(4000);
+                conn.setRequestMethod("GET");
+                conn.setInstanceFollowRedirects(true);
+                setFetchHeaders(conn, target);
+                conn.setRequestProperty("Range", "bytes=0-2047");
+                code = conn.getResponseCode();
+                type = conn.getContentType();
+                method = "get";
+                if (code >= 200 && code < 400) {
+                    InputStream in = conn.getInputStream();
+                    in.read(new byte[256]);
+                    in.close();
+                }
+            }
+            boolean ok = code >= 200 && code < 400 && !isHtmlType(type);
+            out.put("ok", ok);
+            out.put("status", code);
+            out.put("method", method);
+            if (type != null) out.put("type", type);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("error", e.getClass().getSimpleName());
+            } catch (Exception ignored) { }
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return jsonResponse(out.toString(), 200);
+    }
+
+    private static boolean isHtmlType(String type) {
+        if (type == null) return false;
+        String t = type.toLowerCase(Locale.US);
+        return t.startsWith("text/html") || t.startsWith("application/xhtml");
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         int n;
         while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
@@ -671,6 +799,11 @@ public class MainActivity extends Activity {
         else if (path.startsWith("/")) path = path.substring(1);
         if (path.equals("api/radio.json")) return proxyCooltv();
         if (path.equals("api/radio_clean.json")) return proxyCleanList();
+        // User subscriptions: any radio.json / m3u / txt URL fetched through
+        // native code, so CORS and the WebView Referer stop mattering.
+        if (path.equals("api/proxy")) return proxyText(uri.getQueryParameter("url"));
+        // Playback-source probe: HEAD first, short GET as fallback.
+        if (path.equals("api/probe")) return probeUrl(uri.getQueryParameter("url"));
         try {
             InputStream in = getAssets().open(path);
             Map<String, String> headers = new HashMap<>();

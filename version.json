@@ -1,9 +1,9 @@
 {
-  "versionCode": 23,
-  "versionName": "3.1.0",
-  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.1.0.apk",
-  "size": 1513297,
+  "versionCode": 24,
+  "versionName": "3.2.0",
+  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.0.apk",
+  "size": 1521489,
   "minSdk": 24,
-  "notes": "1. 新增应用内自动升级：设置里点「检查更新」，下载完自动安装\n2. 启动时静默检查新版本，有更新会直接提示\n3. 安装包做签名校验，来源不对会自动拒绝\n4. 电台列表常用台加载更快",
+  "notes": "1. 新增订阅源：粘贴任意 radio.json / m3u / txt 链接，就能借用别人的电台表\n2. 长按电台可改名、改线路、置顶、删除，改动立即生效\n3. 新增播放源检测：3 个并发，HEAD 不通自动改用短超时 GET，失效台自动隐藏\n4. 可把当前列表导出成 radio.json，放回 GitHub 即可让别人订阅\n5. 兼容多种源格式：数组 / radio / stations / data / m3u / 纯文本",
   "forced": false
 }
