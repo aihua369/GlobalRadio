@@ -15,11 +15,15 @@
   const CACHE_KEY = 'gr_station_cache_v3';
   const INVALID_KEY = 'gr_invalid_urls_v3';
   // v3.2: user-owned layer sitting on top of every source.
-  const SOURCES_KEY = 'gr_sources_v2';   // user subscriptions (radio.json / m3u / txt)
+  const SOURCES_KEY = 'gr_sources_v2';   // user subscriptions (any .json / m3u / txt)
   const EDITS_KEY = 'gr_edits_v2';       // per-station local rename + line edits
   const HIDDEN_KEY = 'gr_hidden_v2';     // stations the user removed locally
   const ORDER_KEY = 'gr_order_v2';       // manual ordering (uuid list)
   const DEAD_KEY = 'gr_show_dead';       // show stations known to be dead
+  // Exporting the edited list is gated behind a password so a borrowed phone
+  // cannot walk away with the whole station table.
+  const EXPORT_PASSWORD = '852595';
+  const EXPORT_UNLOCK_KEY = 'gr_export_unlocked';
 
   const KIND_LABEL = {
     hls: 'HLS', dash: 'DASH', playlist: '播放列表', direct: '音频流'
@@ -145,7 +149,7 @@
    * window.GlobalRadioUpdate(). The PWA itself updates through the service
    * worker, so this block stays dormant in a browser. */
 
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '3.2.1';
   const SKIP_UPDATE_KEY = 'gr_skip_update';
   const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
   const updateState = { info: null, phase: 'idle', busy: false, auto: false };
@@ -668,13 +672,13 @@
       '</div>';
     }).join('');
     const hint = state.sources.length ? ''
-      : '<p class="setting-hint">上面是内置列表；下面是别人的源。粘贴 radio.json 链接就能借用别人的电台表。</p>';
+      : '<p class="setting-hint">上面是内置列表；下面是别人的源。粘任意 .json 链接就能借用别人的电台表。</p>';
     el.innerHTML = builtin + rows + hint;
   }
 
   async function addSource() {
-    const url = await askText('添加订阅源', 'https://…/radio.json', '',
-      '支持 radio.json（数组 / radio / stations 结构）、m3u/m3u8、TXT 列表');
+    const url = await askText('添加订阅源', 'https://…/stations.json', '',
+      '任何 .json 链接都可以：数组 / radio / stations / data 结构都能识别；m3u/m3u8 与 TXT 列表同样支持');
     if (url == null) return;
     const u = url.trim();
     if (!isHttpUrl(u)) { toast('请填写 http(s) 开头的链接'); return; }
@@ -724,11 +728,12 @@
 
   let askResolve = null;
 
-  function askText(title, placeholder, value, note) {
+  function askText(title, placeholder, value, note, secret) {
     return new Promise(function (resolve) {
       askResolve = resolve;
       $('#input-title').textContent = title;
       const input = $('#input-value');
+      input.type = secret ? 'password' : 'text';
       input.value = value || '';
       input.placeholder = placeholder || '';
       $('#input-note').textContent = note || '';
@@ -741,10 +746,16 @@
     });
   }
 
+  function askPassword(title, note) {
+    return askText(title, '请输入密码', '', note, true);
+  }
+
   function closeAsk(result) {
     const sheet = $('#input-sheet');
     sheet.classList.remove('is-open');
     sheet.setAttribute('aria-hidden', 'true');
+    // The same sheet is reused for plain text, so never leave it masked.
+    $('#input-value').type = 'text';
     const fn = askResolve;
     askResolve = null;
     if (fn) fn(result);
@@ -897,9 +908,27 @@
       : '检测完成 · 全部正常');
   }
 
-  /* ── Export the editable list as a portable radio.json ── */
+  /* ── Export the editable list as a portable .json ── */
 
-  function exportRadioJson() {
+  function exportUnlocked() {
+    try { return sessionStorage.getItem(EXPORT_UNLOCK_KEY) === '1'; }
+    catch (e) { return false; }
+  }
+
+  function markExportUnlocked() {
+    try { sessionStorage.setItem(EXPORT_UNLOCK_KEY, '1'); } catch (e) { /* private mode */ }
+  }
+
+  async function exportRadioJson() {
+    if (!exportUnlocked()) {
+      const pw = await askPassword('导出需要密码', '请输入导出密码后继续；密码错误将无法导出');
+      if (pw == null) return;
+      if (String(pw).trim() !== EXPORT_PASSWORD) {
+        toast('密码不正确');
+        return;
+      }
+      markExportUnlocked();
+    }
     const list = applyUserLayer(everyStation());
     const radio = list.map(function (s, i) {
       return {

@@ -1,9 +1,9 @@
 {
-  "versionCode": 24,
-  "versionName": "3.2.0",
-  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.0.apk",
+  "versionCode": 25,
+  "versionName": "3.2.1",
+  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.1.apk",
   "size": 1521489,
   "minSdk": 24,
-  "notes": "1. 新增订阅源：粘贴任意 radio.json / m3u / txt 链接，就能借用别人的电台表\n2. 长按电台可改名、改线路、置顶、删除，改动立即生效\n3. 新增播放源检测：3 个并发，HEAD 不通自动改用短超时 GET，失效台自动隐藏\n4. 可把当前列表导出成 radio.json，放回 GitHub 即可让别人订阅\n5. 兼容多种源格式：数组 / radio / stations / data / m3u / 纯文本",
+  "notes": "1. 订阅源不再限定 radio.json，任何 .json 链接都能直接添加（数组 / radio / stations / data 结构）\n2. 导出我的电台加了密码保护，输入正确密码才能导出\n3. 导出按钮与弹层文案统一为 .json 格式说明",
   "forced": false
 }

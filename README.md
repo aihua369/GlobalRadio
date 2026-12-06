@@ -1,7 +1,11 @@
-# 爱华电台 · 在线列表版 v3.2.0
+# 爱华电台 · 在线列表版 v3.2.1
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（496 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v3.2.1 更新**：
+> 1. **订阅源不再限定 `radio.json`**：任何 `.json` 链接都能直接添加，`数组` / `{radio:[]}` / `{stations:[]}` / `{data:[]}` 四种结构自动识别；`.m3u` 与 TXT 仍然支持。
+> 2. **导出加密码**：点「导出我的电台」需先输入密码，校验通过才会生成内容；本次运行内只需输入一次，App 重启后重新校验。
+>
 > **v3.2.0 更新（可编辑订阅版）**：
 > 1. **订阅源**：设置页可直接粘贴任意 `radio.json` / `m3u` / `txt` 链接，借用别人的电台表；APK 内由原生代理抓取，绕过跨域与 Referer 限制。可单独启用、停用、删除。
 > 2. **电台可编辑**：长按任意电台即可改名、增删/替换播放线路、置顶、上移、删除；改动存本地并立即生效，内置台同样适用。
@@ -55,13 +59,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.2.0>，在 **Assets** 区点 `GlobalRadio-v3.2.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.2.1>，在 **Assets** 区点 `GlobalRadio-v3.2.1.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v3.2.0/GlobalRadio-v3.2.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v3.2.1/GlobalRadio-v3.2.1.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.1.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」
