@@ -38,6 +38,7 @@
   <symbol id="i-music" viewBox="0 0 24 24"><circle cx="7" cy="18" r="2.6"/><circle cx="18" cy="15.5" r="2.6"/><path d="M9.6 18V6.4l11-2.1v11.2"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9L17.5 7"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.2 8.8 15.2 4.8 4 16z"/><path d="M14 6.2 17.8 10"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 9.5h1.8a2.75 2.75 0 0 1 0 5.5H16"/><path d="M4 21h13"/></symbol>
 </svg>
 
 <div id="app">
@@ -171,7 +172,7 @@
         <h3>更新</h3>
         <div class="setting-row">
           <div class="setting-label">
-            <strong>当前版本 <span id="app-version">v3.5.0</span></strong>
+            <strong>当前版本 <span id="app-version">v3.6.0</span></strong>
             <small id="update-hint">从服务器检查最新版本</small>
           </div>
           <button class="solid-btn small" id="btn-check-update" type="button">
@@ -181,9 +182,22 @@
       </div>
 
       <div class="settings-group">
+        <h3>支持</h3>
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>赞助作者</strong>
+            <small>请我喝杯咖啡，帮域名和服务器续费</small>
+          </div>
+          <button class="solid-btn small" id="btn-sponsor" type="button">
+            <svg><use href="#i-cup"/></svg> 去赞助
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-group">
         <h3>联系</h3>
         <div class="setting-row">
-          <div class="setting-label"><strong>意见反馈</strong><small>扫码微信留言，或发邮件反馈</small></div>
+          <div class="setting-label"><strong>意见反馈</strong><small>发邮件反馈，我会逐封看</small></div>
           <button class="solid-btn small" id="btn-message" type="button">
             <svg><use href="#i-email"/></svg> 留言
           </button>
@@ -193,7 +207,7 @@
       <div class="about-card">
         <div class="about-mark"><img src="./icons/icon-192.png" alt="爱华电台"></div>
         <strong>爱华电台</strong>
-        <span id="about-version">v3.5.0 · 歌单版</span>
+        <span id="about-version">v3.6.0 · 歌单版</span>
       </div>
     </section>
 
@@ -271,11 +285,9 @@
     <div class="import-panel">
       <div class="import-grab"></div>
       <div class="import-head"><strong>意见反馈</strong><button id="btn-message-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
-      <p class="feedback-lead">欢迎反馈失效电台、功能建议、问题报错</p>
-      <div class="feedback-qr"><img src="./icons/feedback-qr.jpg" alt="微信留言二维码"></div>
-      <p class="feedback-tip">方式一：微信扫码留言（推荐，无需注册）</p>
+      <p class="feedback-lead">失效电台、功能建议、问题报错，都欢迎写信告诉我</p>
       <div class="feedback-mail">
-        <span>方式二：备用邮箱</span>
+        <span>邮箱</span>
         <code id="feedback-email">manbig1981@foxmail.com</code>
         <button class="ghost-btn small" id="btn-copy-email" type="button">复制</button>
       </div>

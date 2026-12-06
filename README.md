@@ -1,7 +1,12 @@
-# 爱华电台 · 在线列表版 v3.5.0
+# 爱华电台 · 在线列表版 v3.6.0
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（496 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v3.6.0 更新（赞助入口）**：
+> 1. **设置页新增「支持 → 赞助作者」**：点击交给系统浏览器打开爱发电主页 <https://ifdian.net/a/aihua369>。APK 内走原生桥 `openUrl`（`Intent.ACTION_VIEW`），不会把赞助页塞进 WebView 里出不来；网页版退化为新标签页打开。
+> 2. **反馈只留邮箱**：移除设置页「联系」里的微信扫码二维码与「方式一 / 方式二」文案，`icons/feedback-qr.jpg` 从仓库删除，SW 缓存清单同步去掉该文件（否则 `cache.addAll` 会整体失败）。
+> 3. 新增测试：赞助按钮存在、赞助链接正确、走原生桥、二维码已移除、`sw.js` 声明的每个 shell 文件必须真实存在。
+>
 > **v3.5.0 更新（歌单）**：
 > 1. **底部「设置」改为「歌单」**：设置入口移到右上角齿轮，功能不变；底部三个 Tab 变为 电台 / 收藏 / 歌单。
 > 2. **内置示范歌单「长途自驾车载电子」**：5 首车载 lo-fi（HoliznaCC0，CC0 公共领域授权，可自由使用、无需署名），只读、只能播放，不能改不能删。
@@ -93,19 +98,27 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.4.0>，在 **Assets** 区点 `GlobalRadio-v3.4.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.6.0>，在 **Assets** 区点 `GlobalRadio-v3.6.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v3.4.0/GlobalRadio-v3.4.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v3.6.0/GlobalRadio-v3.6.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.4.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.6.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」
 - 自签名包（非应用商店分发），系统提示「未知开发者」选继续即可
 - 从旧版覆盖安装即可升级，包名 `com.aihua369.globalradio` 未变
 - v3.1.0 起可直接在 App 内「设置 → 检查更新」升级，无需手动下载
+
+## 赞助作者
+
+App 里「设置 → 支持 → 赞助作者」，或直接点这里：
+
+**<https://ifdian.net/a/aihua369>** （爱发电）
+
+这个项目没有广告、没有会员、没有登录，域名和构建都是自费的。如果它每天陪你通勤、开车或睡前听一会儿，愿意的话请我喝杯咖啡；不赞助也完全不影响使用，功能对所有开放。
 
 ## 订阅源与电台编辑（v3.2.0 起）
 

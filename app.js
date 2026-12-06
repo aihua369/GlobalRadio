@@ -176,7 +176,7 @@
    * window.GlobalRadioUpdate(). The PWA itself updates through the service
    * worker, so this block stays dormant in a browser. */
 
-  const APP_VERSION = '3.5.0';
+  const APP_VERSION = '3.6.0';
   const SKIP_UPDATE_KEY = 'gr_skip_update';
   const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
   const updateState = { info: null, phase: 'idle', busy: false, auto: false };
@@ -2548,7 +2548,23 @@
       fileInput.value = '';
     });
 
-    // Feedback: WeChat QR is the primary channel, email is the fallback.
+    // Sponsor: hand the link to the system browser. Inside the APK the WebView
+    // would otherwise load afdian in-place and the user could never come back.
+    const SPONSOR_URL = 'https://ifdian.net/a/aihua369';
+    function openExternal(url) {
+      if (nativeBridge && typeof nativeBridge.openUrl === 'function') {
+        try { nativeBridge.openUrl(url); return; }
+        catch (e) { /* bridge not ready: fall through to the web path */ }
+      }
+      try {
+        const win = window.open(url, '_blank');
+        if (win) return;
+      } catch (e) { /* popup blocked */ }
+      location.href = url;
+    }
+    $('#btn-sponsor').addEventListener('click', function () { openExternal(SPONSOR_URL); });
+
+    // Feedback: email only.
     const FEEDBACK_EMAIL = 'manbig1981@foxmail.com';
     const messageSheet = $('#message-sheet');
     const openMessage = function () { messageSheet.classList.add('is-open'); };

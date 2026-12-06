@@ -156,6 +156,34 @@ const missingIcons = [];
 iconUse.forEach(function (name) { if (!symbols.has(name)) missingIcons.push(name); });
 eq('icon references all defined', missingIcons, []);
 
+/* ── sponsor + feedback channel ── */
+ok('sponsor button exists', /id="btn-sponsor"/.test(html));
+ok('sponsor url is the afdian page', /https:\/\/ifdian\.net\/a\/aihua369/.test(src));
+ok('sponsor uses native bridge', /nativeBridge\.openUrl/.test(src));
+ok('WeChat QR removed from feedback', !/feedback-qr/.test(html));
+ok('feedback keeps email only', /id="feedback-email">manbig1981@foxmail\.com/.test(html));
+
+/* ── service worker shell files must exist ── */
+const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const shellBlock = swSrc.slice(swSrc.indexOf('const SHELL = ['), swSrc.indexOf('];', swSrc.indexOf('const SHELL = [')));
+const shellFiles = (shellBlock.match(/'\.\/([^']*)'/g) || []).map(function (x) { return x.slice(3, -1); });
+const shellMissing = shellFiles.filter(function (rel) {
+  if (!rel || rel === '') return false;              // './' is the page itself
+  return !fs.existsSync(path.join(root, rel));
+});
+eq('sw.js shell files all exist', shellMissing, []);
+
+/* ── release metadata must agree everywhere ── */
+const manifestXml = fs.readFileSync(path.join(root, 'android-shell', 'AndroidManifest.xml'), 'utf8');
+const vj = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
+const appVer = (src.match(/const APP_VERSION = '([\d.]+)'/) || [])[1];
+const manVer = (manifestXml.match(/android:versionName="([\d.]+)"/) || [])[1];
+const manCode = Number((manifestXml.match(/android:versionCode="(\d+)"/) || [])[1]);
+eq('APP_VERSION matches version.json', appVer, vj.versionName);
+eq('AndroidManifest versionName matches version.json', manVer, vj.versionName);
+eq('AndroidManifest versionCode matches version.json', manCode, vj.versionCode);
+ok('index.html shows the same version', html.indexOf('v' + vj.versionName) >= 0, vj.versionName);
+
 /* ── playlist JSON sanity ── */
 const pl = JSON.parse(fs.readFileSync(path.join(root, 'playlists.json'), 'utf8'));
 ok('playlists.json: has lists', Array.isArray(pl.lists) && pl.lists.length > 0);
