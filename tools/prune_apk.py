@@ -18,7 +18,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://api.github.com/repos/aihua369/GlobalRadio"
-KEEP = os.path.join(ROOT, "apk", "GlobalRadio-v3.6.0.apk")
+APK_DIR = os.path.join(ROOT, "apk")
 
 
 def token():
@@ -48,15 +48,24 @@ def req(method, path, payload=None):
         return json.loads(raw) if raw else {}
 
 
+def newest_local():
+    """Tracked APKs on disk; the highest version is the one we keep."""
+    names = [n for n in os.listdir(APK_DIR)
+             if n.startswith("GlobalRadio-v") and n.endswith(".apk")]
+    if not names:
+        raise SystemExit("no local apk to keep")
+    return "apk/" + sorted(names, key=ver_key)[-1]
+
+
 def ver_key(name):
     return tuple(int(x) for x in re.findall(r"\d+", name))
 
 
 def main():
     apply = "--apply" in sys.argv
-    keep_name = "apk/" + os.path.basename(KEEP)
-    if not os.path.isfile(KEEP):
-        raise SystemExit("missing " + KEEP)
+    keep_name = newest_local()
+    if not os.path.isfile(os.path.join(ROOT, keep_name)):
+        raise SystemExit("missing " + keep_name)
 
     base = req("GET", "/git/ref/heads/main")["object"]["sha"]
     tree_sha = req("GET", "/git/commits/" + base)["tree"]["sha"]

@@ -1,7 +1,12 @@
-# 爱华电台 · 在线列表版 v3.6.0
+# 爱华电台 · 在线列表版 v3.6.1
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（496 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v3.6.1 更新（设置页顺序）**：
+> 1. **赞助作者上移**：「支持 → 赞助作者」从设置页底部移到「主题」正下方，第二个分组，一眼能看到。
+> 2. **检查更新移到最末**：顺序变为 外观 → 支持 → 订阅源 → 播放源检测 → 联系 → 更新。
+> 3. 仓库 `apk/` 只保留最新安装包（`tools/prune_apk.py` 自动保留版本号最高的那个），旧包一律从 Pages 清掉，避免误下到有问题的历史构建。
+>
 > **v3.6.0 更新（赞助入口）**：
 > 1. **设置页新增「支持 → 赞助作者」**：点击交给系统浏览器打开爱发电主页 <https://ifdian.net/a/aihua369>。APK 内走原生桥 `openUrl`（`Intent.ACTION_VIEW`），不会把赞助页塞进 WebView 里出不来；网页版退化为新标签页打开。
 > 2. **反馈只留邮箱**：移除设置页「联系」里的微信扫码二维码与「方式一 / 方式二」文案，`icons/feedback-qr.jpg` 从仓库删除，SW 缓存清单同步去掉该文件（否则 `cache.addAll` 会整体失败）。
@@ -98,13 +103,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.6.0>，在 **Assets** 区点 `GlobalRadio-v3.6.0.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.6.1>，在 **Assets** 区点 `GlobalRadio-v3.6.1.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v3.6.0/GlobalRadio-v3.6.0.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v3.6.1/GlobalRadio-v3.6.1.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.6.0.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.6.1.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」

@@ -1,9 +1,9 @@
 {
-  "versionCode": 30,
-  "versionName": "3.6.0",
-  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.6.0.apk",
+  "versionCode": 31,
+  "versionName": "3.6.1",
+  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.6.1.apk",
   "size": 1374026,
   "minSdk": 24,
-  "notes": "1. 设置页新增「支持 → 赞助作者」，点击用系统浏览器打开爱发电主页\n2. 意见反馈改为只留邮箱，移除微信扫码二维码\n3. 修正安装包版本号（v3.5.0 的包内版本号漏改，App 内升级会提示「版本号异常」）\n4. 安装包体积减小约 155 KB",
+  "notes": "1. 设置页顺序调整：赞助作者上移到「主题」下方，检查更新移到最后\n2. 设置页顺序：外观 → 支持 → 订阅源 → 播放源检测 → 联系 → 更新\n3. 赞助作者点击用系统浏览器打开爱发电主页（设置 → 支持）\n4. 意见反馈只保留邮箱，已移除微信二维码",
   "forced": false
 }
