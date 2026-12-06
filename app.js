@@ -888,8 +888,13 @@
     state.probing = false;
     btn.disabled = false;
     btn.textContent = '开始检测';
+    $('#probe-hint').textContent = state.showDead
+      ? '上次检测 ' + list.length + ' 个，失效 ' + dead + ' 个（当前显示）'
+      : '上次检测 ' + list.length + ' 个，失效 ' + dead + ' 个（已隐藏）';
     refreshLists();
-    toast('检测完成 · 失效 ' + dead + ' 个');
+    toast(dead
+      ? '检测完成 · ' + dead + ' 个失效' + (state.showDead ? '' : '，已隐藏')
+      : '检测完成 · 全部正常');
   }
 
   /* ── Export the editable list as a portable radio.json ── */
