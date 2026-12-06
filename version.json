@@ -1,9 +1,9 @@
 {
-  "versionCode": 25,
-  "versionName": "3.2.1",
-  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.1.apk",
-  "size": 1521489,
+  "versionCode": 26,
+  "versionName": "3.2.2",
+  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.2.apk",
+  "size": 1525585,
   "minSdk": 24,
-  "notes": "1. 订阅源不再限定 radio.json，任何 .json 链接都能直接添加（数组 / radio / stations / data 结构）\n2. 导出我的电台加了密码保护，输入正确密码才能导出\n3. 导出按钮与弹层文案统一为 .json 格式说明",
+  "notes": "1. 导出的电台列表改用 AES-256-GCM 加密（PBKDF2 派生密钥，随机盐），文件内不含任何电台名与播放地址\n2. 订阅加密源时自动提示输入密码，密码错误由 GCM 校验直接拒绝\n3. 解锁状态本次运行内有效，重启后用本地缓存，也可在订阅源列表点「解锁」重新输入\n4. 新增 radio.enc.json 加密源示例，可直接用于测试订阅链路",
   "forced": false
 }

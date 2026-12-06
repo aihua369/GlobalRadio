@@ -149,7 +149,7 @@
    * window.GlobalRadioUpdate(). The PWA itself updates through the service
    * worker, so this block stays dormant in a browser. */
 
-  const APP_VERSION = '3.2.1';
+  const APP_VERSION = '3.2.2';
   const SKIP_UPDATE_KEY = 'gr_skip_update';
   const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
   const updateState = { info: null, phase: 'idle', busy: false, auto: false };
@@ -617,6 +617,113 @@
 
   function saveSources() { save(SOURCES_KEY, state.sources); }
 
+  /* ── AES-GCM payload encryption (v3.2.2) ──────────────────
+   * The exported list is encrypted with a key derived from the export
+   * password (PBKDF2-SHA256, 150k rounds, AES-256-GCM). A subscriber must
+   * type the same password; without it the file is base64 noise with no
+   * station names or stream URLs visible. The envelope stays valid JSON so
+   * it can still be hosted as any-name.json. */
+  const ENC_FORMAT = 'aihua-radio-enc';
+  const ENC_ITER = 150000;
+  const SUB_PW_KEY = 'gr_sub_pw';        // sessionStorage: url -> password
+  const SUB_PLAIN_KEY = 'gr_sub_plain';  // localStorage: url -> decrypted body
+
+  function cryptoReady() {
+    return !!(window.crypto && window.crypto.subtle && window.crypto.subtle.deriveKey);
+  }
+
+  function bytesToB64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(s);
+  }
+
+  function b64ToBytes(str) {
+    const bin = atob(String(str));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function deriveAesKey(password, salt, iter) {
+    const subtle = window.crypto.subtle;
+    return subtle.importKey('raw', new TextEncoder().encode(String(password)),
+      'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return subtle.deriveKey(
+        { name: 'PBKDF2', salt: salt, iterations: iter || ENC_ITER, hash: 'SHA-256' },
+        base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+
+  async function encryptPayload(text, password) {
+    if (!cryptoReady()) throw new Error('当前环境不支持加密');
+    const subtle = window.crypto.subtle;
+    const salt = window.crypto.getRandomValues(new Uint8Array(16));
+    const iv = window.crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(password, salt, ENC_ITER);
+    const buf = await subtle.encrypt({ name: 'AES-GCM', iv: iv }, key,
+      new TextEncoder().encode(text));
+    return {
+      format: ENC_FORMAT,
+      v: 1,
+      alg: 'AES-256-GCM',
+      kdf: 'PBKDF2-SHA256',
+      iter: ENC_ITER,
+      salt: bytesToB64(salt),
+      iv: bytesToB64(iv),
+      data: bytesToB64(new Uint8Array(buf))
+    };
+  }
+
+  async function decryptPayload(env, password) {
+    if (!cryptoReady()) throw new Error('当前环境不支持解密');
+    const key = await deriveAesKey(password, b64ToBytes(env.salt), env.iter || ENC_ITER);
+    const buf = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: b64ToBytes(env.iv) }, key, b64ToBytes(env.data));
+    return new TextDecoder().decode(buf);
+  }
+
+  function parseEnvelope(body) {
+    const t = String(body || '').trim();
+    if (t.charAt(0) !== '{') return null;
+    let o = null;
+    try { o = JSON.parse(t); } catch (e) { return null; }
+    return (o && o.format === ENC_FORMAT && o.data && o.salt && o.iv) ? o : null;
+  }
+
+  function sourcePassword(url) {
+    try {
+      const m = JSON.parse(sessionStorage.getItem(SUB_PW_KEY) || '{}');
+      return (m && m[url]) || '';
+    } catch (e) { return ''; }
+  }
+
+  function setSourcePassword(url, pw) {
+    try {
+      const m = JSON.parse(sessionStorage.getItem(SUB_PW_KEY) || '{}');
+      m[url] = pw;
+      sessionStorage.setItem(SUB_PW_KEY, JSON.stringify(m));
+    } catch (e) { /* private mode */ }
+  }
+
+  // Decrypted bodies are cached so an encrypted source still works after a
+  // restart without asking for the password again. Only station metadata is
+  // stored locally; the password itself is never persisted.
+  function cachedPlain(url) {
+    const map = load(SUB_PLAIN_KEY, {});
+    const row = map && map[url];
+    return (row && row.text) ? row.text : '';
+  }
+
+  function cachePlain(url, text) {
+    const map = load(SUB_PLAIN_KEY, {}) || {};
+    map[url] = { at: Date.now(), text: text };
+    save(SUB_PLAIN_KEY, map);
+  }
+
+
   /** Pull every enabled subscription and rebuild state.subs. A failing source
    *  only marks itself, it never breaks the rest of the list. */
   async function loadSubs() {
@@ -631,7 +738,33 @@
       const src = enabled[i];
       try {
         const body = await fetchSourceBody(src.url);
-        const items = parseAnySource(body);
+        const env = parseEnvelope(body);
+        src.encrypted = !!env;
+        let text = body;
+        if (env) {
+          const pw = sourcePassword(src.url);
+          let ok = false;
+          if (pw) {
+            try {
+              text = await decryptPayload(env, pw);
+              cachePlain(src.url, text);
+              ok = true;
+            } catch (e) { ok = false; }
+          }
+          if (!ok) {
+            // No password in this session (fresh start) — fall back to the
+            // body decrypted earlier, otherwise ask the user to unlock.
+            text = cachedPlain(src.url);
+            if (!text) {
+              src.locked = true;
+              src.count = 0;
+              src.error = '已加密，需输入密码';
+              continue;
+            }
+          }
+        }
+        src.locked = false;
+        const items = parseAnySource(text);
         if (!items.length) throw new Error('没有解析到电台');
         items.forEach(function (it) {
           const s = makeStation(it.name, it.url, false,
@@ -660,14 +793,18 @@
       '</div><span class="kind-tag">内置</span></div>';
     const rows = state.sources.map(function (s) {
       const status = !s.enabled ? '已停用'
-        : (s.error ? '加载失败：' + esc(s.error) : (s.count || 0) + ' 个电台');
+        : (s.locked ? '已加密 · 需输入密码'
+        : (s.error ? '加载失败：' + esc(s.error) : (s.count || 0) + ' 个电台'));
+      // A locked source contributes nothing, so offer 解锁 instead of 停用.
+      const action = s.locked
+        ? '<button class="ghost-btn small" data-src-action="unlock" type="button">解锁</button>'
+        : '<button class="ghost-btn small" data-src-action="toggle" type="button">' +
+            (s.enabled ? '停用' : '启用') + '</button>';
       return '<div class="custom-item source-item" data-source="' + esc(s.id) + '">' +
         '<div class="custom-info">' +
           '<strong>' + esc(s.name) + '</strong>' +
-          '<small' + (s.enabled && !s.error ? '' : ' class="is-off"') + '>' + status + '</small>' +
-        '</div>' +
-        '<button class="ghost-btn small" data-src-action="toggle" type="button">' +
-          (s.enabled ? '停用' : '启用') + '</button>' +
+          '<small' + (s.enabled && !s.error && !s.locked ? '' : ' class="is-off"') + '>' + status + '</small>' +
+        '</div>' + action +
         '<button class="ghost-btn small" data-src-action="remove" type="button">删除</button>' +
       '</div>';
     }).join('');
@@ -678,7 +815,7 @@
 
   async function addSource() {
     const url = await askText('添加订阅源', 'https://…/stations.json', '',
-      '任何 .json 链接都可以：数组 / radio / stations / data 结构都能识别；m3u/m3u8 与 TXT 列表同样支持');
+      '任何 .json 链接都可以：数组 / radio / stations / data 结构都能识别；加密源会自动提示输入密码；m3u/m3u8 与 TXT 列表同样支持');
     if (url == null) return;
     const u = url.trim();
     if (!isHttpUrl(u)) { toast('请填写 http(s) 开头的链接'); return; }
@@ -692,8 +829,42 @@
     renderGroups();
     refreshLists();
     const saved = state.sources.filter(function (s) { return s.id === src.id; })[0];
+    if (saved && saved.locked) { await unlockSource(src.id); return; }
     if (saved && saved.error) toast('订阅失败：' + saved.error);
     else toast('已添加 · ' + ((saved && saved.count) || 0) + ' 个电台');
+  }
+
+  /** Ask for the shared password and decrypt an encrypted subscription. */
+  async function unlockSource(id) {
+    const src = state.sources.filter(function (s) { return s.id === id; })[0];
+    if (!src) return;
+    const pw = await askPassword('订阅源已加密', '请输入分享者提供的密码；密码错误将无法读取这个源');
+    if (pw == null) return;
+    const pass = String(pw).trim();
+    if (!pass) { toast('密码不能为空'); return; }
+    try {
+      const body = await fetchSourceBody(src.url);
+      const env = parseEnvelope(body);
+      if (!env) throw new Error('这个源没有加密');
+      const text = await decryptPayload(env, pass);
+      const items = parseAnySource(text);
+      if (!items.length) throw new Error('密码正确但没有解析到电台');
+      setSourcePassword(src.url, pass);
+      cachePlain(src.url, text);
+      src.locked = false;
+      src.encrypted = true;
+      src.error = '';
+      src.count = items.length;
+      saveSources();
+      await loadSubs();
+      renderGroups();
+      refreshLists();
+      toast('已解锁 · ' + items.length + ' 个电台');
+    } catch (e) {
+      const name = (e && e.name) || '';
+      if (name === 'OperationError' || name === 'DataError') toast('密码不正确');
+      else toast('解锁失败：' + ((e && e.message) || '未知错误'));
+    }
   }
 
   async function toggleSource(id) {
@@ -920,6 +1091,7 @@
   }
 
   async function exportRadioJson() {
+    if (!cryptoReady()) { toast('当前环境不支持加密导出'); return; }
     if (!exportUnlocked()) {
       const pw = await askPassword('导出需要密码', '请输入导出密码后继续；密码错误将无法导出');
       if (pw == null) return;
@@ -940,7 +1112,16 @@
         radio_id: 'aihua-' + (i + 1)
       };
     });
-    $('#export-text').value = JSON.stringify({ radio: radio }, null, 2);
+    const plain = JSON.stringify({ radio: radio }, null, 2);
+    let body;
+    try {
+      body = JSON.stringify(await encryptPayload(plain, EXPORT_PASSWORD), null, 2);
+    } catch (e) {
+      toast('加密失败：' + ((e && e.message) || '未知错误'));
+      return;
+    }
+    $('#export-text').value = body;
+    $('#export-count').textContent = list.length + ' 个电台 · 已加密';
     const sheet = $('#export-sheet');
     sheet.classList.add('is-open');
     sheet.setAttribute('aria-hidden', 'false');
@@ -1835,6 +2016,7 @@
       const row = e.target.closest('[data-source]');
       if (!row) return;
       if (btn.dataset.srcAction === 'toggle') toggleSource(row.dataset.source);
+      else if (btn.dataset.srcAction === 'unlock') unlockSource(row.dataset.source);
       else removeSource(row.dataset.source);
     });
 

@@ -98,7 +98,7 @@
       <div class="settings-group">
         <h3>订阅源</h3>
         <div class="setting-row">
-          <div class="setting-label"><strong>添加订阅源</strong><small>粘贴任意 .json / m3u / txt 链接</small></div>
+          <div class="setting-label"><strong>添加订阅源</strong><small>任意 .json（含加密源）/ m3u / txt</small></div>
           <button class="solid-btn small" id="btn-add-source" type="button">
             <svg><use href="#i-plus"/></svg> 添加
           </button>
@@ -111,7 +111,7 @@
           </button>
         </div>
         <div id="custom-list" class="custom-list"></div>
-        <button class="ghost-btn export-btn" id="btn-export" type="button">导出我的电台（.json，需密码）</button>
+        <button class="ghost-btn export-btn" id="btn-export" type="button">导出我的电台（加密 .json，需密码）</button>
         <button class="ghost-btn export-btn" id="btn-restore" type="button">恢复我删除的电台</button>
       </div>
 
@@ -138,7 +138,7 @@
         <h3>更新</h3>
         <div class="setting-row">
           <div class="setting-label">
-            <strong>当前版本 <span id="app-version">v3.2.1</span></strong>
+            <strong>当前版本 <span id="app-version">v3.2.2</span></strong>
             <small id="update-hint">从服务器检查最新版本</small>
           </div>
           <button class="solid-btn small" id="btn-check-update" type="button">
@@ -160,7 +160,7 @@
       <div class="about-card">
         <div class="about-mark"><img src="./icons/icon-192.png" alt="爱华电台"></div>
         <strong>爱华电台</strong>
-        <span id="about-version">v3.2.1 · 可编辑订阅版</span>
+        <span id="about-version">v3.2.2 · 加密订阅版</span>
       </div>
     </section>
 
@@ -302,8 +302,9 @@
   <div class="import-sheet" id="export-sheet" aria-hidden="true">
     <div class="import-panel">
       <div class="import-grab"></div>
-      <div class="import-head"><strong>导出电台列表（.json）</strong><button id="btn-export-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
-      <p class="setting-hint">格式兼容常见第三方电台源（name / desc / region / url）。复制后可放到 GitHub 仓库，别人或别的 App 都能直接订阅。此功能已加密，需要密码才能导出。</p>
+      <div class="import-head"><strong>导出电台列表（加密 .json）</strong><button id="btn-export-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <p class="setting-hint">内容用 <b>AES-256-GCM</b> 加密（密码派生密钥，加盐 + 多次迭代）。文件里看不到任何电台名或播放地址；订阅方在「添加订阅源」里输入同一密码才能解开。</p>
+      <p class="setting-hint" id="export-count"></p>
       <textarea class="field-input field-area" id="export-text" rows="7" readonly spellcheck="false"></textarea>
       <div class="message-foot">
         <button class="ghost-btn" id="btn-export-copy" type="button">复制全部</button>

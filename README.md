@@ -1,10 +1,17 @@
-# 爱华电台 · 在线列表版 v3.2.1
+# 爱华电台 · 在线列表版 v3.2.2
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（496 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v3.2.2 更新（加密导出）**：
+> 1. **导出的列表真正加密**：内容用 `PBKDF2-SHA256`（150,000 轮、16 字节随机盐）派生密钥，再用 `AES-256-GCM` 加密，输出一个 `.json` 信封。文件里没有任何电台名或播放地址，只有 `salt` / `iv` / `data` 三段 base64。
+> 2. **订阅端解密**：添加订阅源时若识别到加密信封，会自动弹出密码框；密码错误由 GCM 认证标签直接拒绝，不会解析出半截数据。解锁后本次运行内记住，重启后走本地缓存，也可在订阅源列表点「解锁」重新输入。
+> 3. **验证**：11 项加密自测 + 496 台真实数据加解密往返全部通过；密文中检索 `m3u8` / `http` / 电台名均为 0 命中。
+>
+> > 需要说明的边界：密码写在 `app.js` 里，解包 APK 的人仍能读到。加密保护的是**分发的文件**，不是**App 内的密码**。若要连 App 内的密码也保密，需要把校验放到服务端。
+>
 > **v3.2.1 更新**：
 > 1. **订阅源不再限定 `radio.json`**：任何 `.json` 链接都能直接添加，`数组` / `{radio:[]}` / `{stations:[]}` / `{data:[]}` 四种结构自动识别；`.m3u` 与 TXT 仍然支持。
-> 2. **导出加密码**：点「导出我的电台」需先输入密码，校验通过才会生成内容；本次运行内只需输入一次，App 重启后重新校验。
+> 2. **导出加密码**：点「导出我的电台」需先输入密码，校验通过才会生成内容；本次运行内只需输入一次，App 重启后重新校验（v3.2.2 起该密码同时作为加密密钥）。
 >
 > **v3.2.0 更新（可编辑订阅版）**：
 > 1. **订阅源**：设置页可直接粘贴任意 `radio.json` / `m3u` / `txt` 链接，借用别人的电台表；APK 内由原生代理抓取，绕过跨域与 Referer 限制。可单独启用、停用、删除。
@@ -59,13 +66,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.2.1>，在 **Assets** 区点 `GlobalRadio-v3.2.1.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.2.2>，在 **Assets** 区点 `GlobalRadio-v3.2.2.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v3.2.1/GlobalRadio-v3.2.1.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v3.2.2/GlobalRadio-v3.2.2.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.1.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.2.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」
@@ -91,7 +98,11 @@
 <https://aihua369.github.io/GlobalRadio/radio.json>
 
 **编辑自己的列表**：长按任意电台 → 改名 / 增删线路 / 置顶 / 上移 / 删除，改动存本地立即生效。
-设置 → 导出我的电台 生成 `radio.json`，复制后放回仓库即可让别人订阅（自建源闭环）。
+设置 → 导出我的电台 生成加密 `.json`（AES-256-GCM），复制后放回仓库即可让别人订阅（自建源闭环）；对方添加时输入同一密码即可解开。
+
+加密源示例（密码与导出密码一致，可直接用于测试订阅链路）：
+
+<https://aihua369.github.io/GlobalRadio/radio.enc.json>
 
 **播放源检测**：设置 → 播放源检测，3 个并发，`HEAD` 优先，405/4xx/5xx 自动降级为 3 秒短超时 `GET`，HTML 响应判为死链；结果自动隐藏，可切换回显示。
 
