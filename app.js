@@ -1611,6 +1611,11 @@
 
   /* ── Song playback ─────────────────────────────────────── */
 
+  function setSeekFill(pct) {
+    const el = $('#seek');
+    if (el && el.style) el.style.setProperty('--p', Math.max(0, Math.min(100, Number(pct) || 0)) + '%');
+  }
+
   function fmtTime(sec) {
     const n = Math.max(0, Math.floor(Number(sec) || 0));
     const m = Math.floor(n / 60);
@@ -1749,6 +1754,7 @@
     audio.removeAttribute('src');
     try { audio.load(); } catch (e) { /* ignore */ }
     $('#seek').value = '0';
+    setSeekFill(0);
     $('#time-now').textContent = '0:00';
     $('#time-total').textContent = '0:00';
     setBuffer('正在加载音频…');
@@ -2478,6 +2484,7 @@
 
     const seek = $('#seek');
     seek.addEventListener('input', function () {
+      setSeekFill(this.value / 10);
       const d = $('#audio').duration;
       if (isFinite(d) && d > 0) $('#time-now').textContent = fmtTime(this.value / 1000 * d);
     });
@@ -2670,6 +2677,7 @@
       const d = audio.duration;
       if (!isFinite(d) || d <= 0) return;
       $('#seek').value = String(Math.round(audio.currentTime / d * 1000));
+      setSeekFill(audio.currentTime / d * 100);
       $('#time-now').textContent = fmtTime(audio.currentTime);
       syncLyric(audio.currentTime);
     });
