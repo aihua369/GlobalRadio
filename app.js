@@ -24,6 +24,10 @@
   // cannot walk away with the whole station table.
   const EXPORT_PASSWORD = '852595';
   const EXPORT_UNLOCK_KEY = 'gr_export_unlocked';
+  // v3.3: third-party hosts are slow or dead at random, so every source gets a
+  // hard ceiling and one retry; one bad source never blocks the others.
+  const SOURCE_TIMEOUT = 8000;
+  const PLAY_TIMEOUT = 12000;   // no audible data this long -> next line
 
   const KIND_LABEL = {
     hls: 'HLS', dash: 'DASH', playlist: '播放列表', direct: '音频流'
@@ -47,6 +51,7 @@
     lineIndex: 0,                 // active fallback line for current station
     playToken: 0,                 // ignore stale error callbacks
     failing: false,
+    watchdog: 0,                  // timer: no sound for too long -> next line
     isPlaying: false,
     hls: null,
     dash: null,
@@ -149,7 +154,7 @@
    * window.GlobalRadioUpdate(). The PWA itself updates through the service
    * worker, so this block stays dormant in a browser. */
 
-  const APP_VERSION = '3.2.2';
+  const APP_VERSION = '3.3.0';
   const SKIP_UPDATE_KEY = 'gr_skip_update';
   const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
   const updateState = { info: null, phase: 'idle', busy: false, auto: false };
@@ -543,11 +548,13 @@
 
   /** Fetch a subscription body. Inside the APK it goes through the native
    *  proxy, so hosts without CORS headers (most of them) still work; in a
-   *  browser we can only try directly. */
-  async function fetchSourceBody(url) {
+   *  browser we can only try directly. Hard 8s ceiling: a dead third-party
+   *  host must never hold up the rest of the list. */
+  async function fetchSourceBody(url, timeout) {
     const target = nativeBridge ? './api/proxy?url=' + encodeURIComponent(url) : url;
     const ctrl = new AbortController();
-    const timer = setTimeout(function () { ctrl.abort(); }, 15000);
+    const limit = timeout || SOURCE_TIMEOUT;
+    const timer = setTimeout(function () { ctrl.abort(); }, limit);
     try {
       const resp = await fetch(target, { cache: 'no-store', signal: ctrl.signal });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -557,6 +564,21 @@
       if (!nativeBridge) throw new Error('网页版受跨域限制，请用 App');
       throw e;
     } finally { clearTimeout(timer); }
+  }
+
+  /** One extra attempt for transient failures. A 4xx will not get better. */
+  async function fetchSourceWithRetry(url) {
+    let last = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await fetchSourceBody(url, SOURCE_TIMEOUT);
+      } catch (e) {
+        last = e;
+        if (e && /^HTTP 4\d\d/.test(String(e.message))) break;
+        if (attempt === 0) await new Promise(function (r) { setTimeout(r, 600); });
+      }
+    }
+    throw last || new Error('加载失败');
   }
 
   /** Accept every station layout seen in the wild. */
@@ -733,54 +755,77 @@
       renderSources();
       return;
     }
+    // Every source is fetched in parallel and its failure stays local to it —
+    // one dead third-party host must not delay or break the other lists.
+    const t0 = Date.now();
+    const results = await Promise.all(enabled.map(loadOneSource));
     let subs = [];
-    for (let i = 0; i < enabled.length; i++) {
-      const src = enabled[i];
-      try {
-        const body = await fetchSourceBody(src.url);
-        const env = parseEnvelope(body);
-        src.encrypted = !!env;
-        let text = body;
-        if (env) {
-          const pw = sourcePassword(src.url);
-          let ok = false;
-          if (pw) {
-            try {
-              text = await decryptPayload(env, pw);
-              cachePlain(src.url, text);
-              ok = true;
-            } catch (e) { ok = false; }
-          }
-          if (!ok) {
-            // No password in this session (fresh start) — fall back to the
-            // body decrypted earlier, otherwise ask the user to unlock.
-            text = cachedPlain(src.url);
-            if (!text) {
-              src.locked = true;
-              src.count = 0;
-              src.error = '已加密，需输入密码';
-              continue;
-            }
-          }
-        }
-        src.locked = false;
-        const items = parseAnySource(text);
-        if (!items.length) throw new Error('没有解析到电台');
-        items.forEach(function (it) {
-          const s = makeStation(it.name, it.url, false,
-            it.group || src.name, true, it.lines || []);
-          s.src = src.name;
-          subs.push(s);
-        });
-        src.count = items.length;
-        src.error = '';
-      } catch (e) {
-        src.error = (e && e.message) ? String(e.message).slice(0, 40) : '加载失败';
+    results.forEach(function (r) {
+      const src = r.src;
+      src.ms = r.ms;
+      if (r.locked) {
+        src.locked = true;
+        src.count = 0;
+        src.error = '已加密，需输入密码';
+        return;
       }
-    }
+      if (r.error) {
+        src.locked = false;
+        src.count = 0;
+        src.error = r.error;
+        return;
+      }
+      src.locked = false;
+      src.error = '';
+      src.count = r.items.length;
+      r.items.forEach(function (it) {
+        const s = makeStation(it.name, it.url, false,
+          it.group || src.name, true, it.lines || []);
+        s.src = src.name;
+        subs.push(s);
+      });
+    });
     state.subs = dedupeByUrl(subs);
+    state.sourceMs = Date.now() - t0;
     saveSources();
     renderSources();
+  }
+
+  /** Load exactly one subscription. Never throws: the caller merges results
+   *  and a single bad source only marks itself. */
+  async function loadOneSource(src) {
+    const t0 = Date.now();
+    try {
+      const body = await fetchSourceWithRetry(src.url);
+      const env = parseEnvelope(body);
+      src.encrypted = !!env;
+      let text = body;
+      if (env) {
+        const pw = sourcePassword(src.url);
+        let ok = false;
+        if (pw) {
+          try {
+            text = await decryptPayload(env, pw);
+            cachePlain(src.url, text);
+            ok = true;
+          } catch (e) { ok = false; }
+        }
+        if (!ok) {
+          // No password in this session (fresh start): use what was decrypted
+          // earlier, otherwise the row stays locked until the user unlocks it.
+          text = cachedPlain(src.url);
+          if (!text) return { src: src, locked: true, ms: Date.now() - t0 };
+        }
+      }
+      const items = parseAnySource(text);
+      if (!items.length) throw new Error('没有解析到电台');
+      return { src: src, items: items, ms: Date.now() - t0 };
+    } catch (e) {
+      const name = String((e && e.name) || '');
+      const msg = String((e && e.message) || '加载失败');
+      const friendly = (name === 'AbortError' || /abort/i.test(msg)) ? '超时' : msg;
+      return { src: src, error: friendly.slice(0, 40), ms: Date.now() - t0 };
+    }
   }
 
   function renderSources() {
@@ -794,7 +839,8 @@
     const rows = state.sources.map(function (s) {
       const status = !s.enabled ? '已停用'
         : (s.locked ? '已加密 · 需输入密码'
-        : (s.error ? '加载失败：' + esc(s.error) : (s.count || 0) + ' 个电台'));
+        : (s.error ? '加载失败：' + esc(s.error)
+        : (s.count || 0) + ' 个电台' + (s.ms ? ' · ' + (s.ms / 1000).toFixed(1) + 's' : '')));
       // A locked source contributes nothing, so offer 解锁 instead of 停用.
       const action = s.locked
         ? '<button class="ghost-btn small" data-src-action="unlock" type="button">解锁</button>'
@@ -808,8 +854,11 @@
         '<button class="ghost-btn small" data-src-action="remove" type="button">删除</button>' +
       '</div>';
     }).join('');
-    const hint = state.sources.length ? ''
-      : '<p class="setting-hint">上面是内置列表；下面是别人的源。粘任意 .json 链接就能借用别人的电台表。</p>';
+    const hint = !state.sources.length
+      ? '<p class="setting-hint">上面是内置列表；下面是别人的源。粘任意 .json 链接就能借用别人的电台表。</p>'
+      : '<p class="setting-hint">' + state.sources.length + ' 个源 · 共 ' + state.subs.length +
+        ' 个电台' + (state.sourceMs ? ' · 用时 ' + (state.sourceMs / 1000).toFixed(1) + 's' : '') +
+        ' · 并发加载，单个源失败不影响其它</p>';
     el.innerHTML = builtin + rows + hint;
   }
 
@@ -1667,8 +1716,9 @@
 
   // A line may fail through the HLS callback, the audio error event or a
   // rejected play() promise. The token makes sure only the active attempt wins.
-  function failCurrentLine(token) {
+  function failCurrentLine(token, reason) {
     if (token !== state.playToken || state.failing) return;
+    clearWatchdog();
     const s = state.current;
     if (!s) return;
     state.failing = true;
@@ -1677,7 +1727,9 @@
     const lines = linesOf(s);
     const next = state.lineIndex + 1;
     if (next < lines.length) {
-      setBuffer('线路 ' + (state.lineIndex + 1) + '/' + lines.length + ' 失败，正在切换…', true);
+      setBuffer(reason === 'timeout'
+        ? ('线路 ' + (state.lineIndex + 1) + '/' + lines.length + ' 超时，切换中…')
+        : ('线路 ' + (state.lineIndex + 1) + '/' + lines.length + ' 失败，正在切换…'), true);
       setTimeout(function () {
         state.failing = false;
         if (state.current === s && token === state.playToken) {
@@ -1685,11 +1737,38 @@
         }
       }, 400);
     } else {
-      setBuffer(lines.length > 1
-        ? ('全部 ' + lines.length + ' 条线路都无法播放') : '这个直播流打不开', true);
-      toast('这个电台暂时播不了，换个台试试');
-      markInvalid(s);
+      // A timeout is not proof the station is dead — only that this network
+      // was too slow. Never blacklist it, or a working station silently
+      // disappears until "show dead" is turned on.
+      const timedOut = reason === 'timeout';
+      setBuffer(timedOut ? '连接超时，网络可能较慢'
+        : (lines.length > 1 ? ('全部 ' + lines.length + ' 条线路都无法播放') : '这个直播流打不开'), true);
+      toast(timedOut ? '网络较慢，这个台暂时没播出来' : '这个电台暂时播不了，换个台试试');
+      if (!timedOut) markInvalid(s);
       state.failing = false;
+    }
+  }
+
+  /** A stream can connect fine and still never produce sound (half-dead relay,
+   *  stuck HLS manifest). If nothing playable arrives within PLAY_TIMEOUT we
+   *  treat the line as failed and move on, which is what a listener expects. */
+  function armWatchdog(token) {
+    clearWatchdog();
+    state.watchdog = setTimeout(function () {
+      state.watchdog = 0;
+      if (token !== state.playToken || state.failing) return;
+      const audio = $('#audio');
+      // Already playing, or buffered enough to start: leave it alone.
+      if (!audio.paused && audio.currentTime > 0) return;
+      if (audio.readyState >= 3) return;
+      failCurrentLine(token, 'timeout');
+    }, PLAY_TIMEOUT);
+  }
+
+  function clearWatchdog() {
+    if (state.watchdog) {
+      clearTimeout(state.watchdog);
+      state.watchdog = 0;
     }
   }
 
@@ -1719,6 +1798,7 @@
     setBuffer(lines.length > 1
       ? ('正在连接直播流 · 线路 ' + (state.lineIndex + 1) + '/' + lines.length)
       : '正在连接直播流…');
+    armWatchdog(token);
 
     try {
       let streamUrl = lines[state.lineIndex];
@@ -1745,7 +1825,10 @@
     }
   }
 
-  function pause() { $('#audio').pause(); }
+  function pause() {
+    clearWatchdog();
+    $('#audio').pause();
+  }
 
   function resume() {
     const audio = $('#audio');
@@ -2089,9 +2172,13 @@
 
     const audio = $('#audio');
     audio.addEventListener('playing', function () {
+      clearWatchdog();
       state.isPlaying = true;
       renderPlayState();
       setBuffer('正在直播 · LIVE');
+    });
+    audio.addEventListener('canplay', function () {
+      if (audio.readyState >= 3) clearWatchdog();
     });
     audio.addEventListener('waiting', function () { setBuffer('缓冲中…'); });
     audio.addEventListener('stalled', function () { setBuffer('网络有点慢，正在重连…'); });

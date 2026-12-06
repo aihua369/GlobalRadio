@@ -18,7 +18,7 @@ JDK="$BUILD_DIR/jdk"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34"
 WORK="$BUILD_DIR/apk-work"
-OUT="$ROOT/apk/GlobalRadio-v3.2.2.apk"
+OUT="$ROOT/apk/GlobalRadio-v3.3.0.apk"
 
 JDK_URL="https://aka.ms/download-jdk/microsoft-jdk-17-windows-x64.zip"
 BT_URL="https://dl.google.com/android/repository/build-tools_r34-windows.zip"

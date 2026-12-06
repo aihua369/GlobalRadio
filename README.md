@@ -1,7 +1,19 @@
-# 爱华电台 · 在线列表版 v3.2.2
+# 爱华电台 · 在线列表版 v3.3.0
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（496 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v3.3.0 更新（多源并发 + 播放看门狗）**：
+> 1. **订阅源并发加载**：`Promise.all` 同时拉取所有启用的源，单源 8 秒硬超时 + 自动重试一次；任何一个源超时、404、结构变化，只标记它自己，不影响其它源。设置页会显示每个源的实际耗时。
+> 2. **播放看门狗**：连接成功但 12 秒内没有任何可播放数据（半死中转、卡住的 m3u8），自动切下一条备用线路，而不是一直转圈。
+> 3. **超时不判死**：看门狗触发的切换不会被写入失效名单，避免网络慢时把可用电台误删隐藏。
+>
+> > 关于「三个公开源」的实测结论（原方案推荐 iprd / yoradio / radio-browser）：
+> > - `iprd` catalog.json：1.7 MB，60 秒未下完且 JSON 截断 → **不可用**
+> > - `yoradio` active.json：1.6 秒可取，但 117 个台全是**尼泊尔**电台（province 为尼泊尔省份代码）→ **内容不符**
+> > - `radio-browser`：`all.api` 与 `de1.api` 均连接失败或超时 → **不可用**
+> >
+> > 因此不把这三源内置进列表；架构层面（并发、隔离、超时重试、播放超时切流）全部落地，源仍由用户自行添加。
+>
 > **v3.2.2 更新（加密导出）**：
 > 1. **导出的列表真正加密**：内容用 `PBKDF2-SHA256`（150,000 轮、16 字节随机盐）派生密钥，再用 `AES-256-GCM` 加密，输出一个 `.json` 信封。文件里没有任何电台名或播放地址，只有 `salt` / `iv` / `data` 三段 base64。
 > 2. **订阅端解密**：添加订阅源时若识别到加密信封，会自动弹出密码框；密码错误由 GCM 认证标签直接拒绝，不会解析出半截数据。解锁后本次运行内记住，重启后走本地缓存，也可在订阅源列表点「解锁」重新输入。
@@ -66,13 +78,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.2.2>，在 **Assets** 区点 `GlobalRadio-v3.2.2.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.3.0>，在 **Assets** 区点 `GlobalRadio-v3.3.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v3.2.2/GlobalRadio-v3.2.2.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v3.3.0/GlobalRadio-v3.3.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.2.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.3.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」

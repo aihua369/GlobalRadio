@@ -1,9 +1,9 @@
 {
-  "versionCode": 26,
-  "versionName": "3.2.2",
-  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.2.2.apk",
+  "versionCode": 27,
+  "versionName": "3.3.0",
+  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.3.0.apk",
   "size": 1525585,
   "minSdk": 24,
-  "notes": "1. 导出的电台列表改用 AES-256-GCM 加密（PBKDF2 派生密钥，随机盐），文件内不含任何电台名与播放地址\n2. 订阅加密源时自动提示输入密码，密码错误由 GCM 校验直接拒绝\n3. 解锁状态本次运行内有效，重启后用本地缓存，也可在订阅源列表点「解锁」重新输入\n4. 新增 radio.enc.json 加密源示例，可直接用于测试订阅链路",
+  "notes": "1. 订阅源改为并发加载，单源 8 秒超时并自动重试一次，任何一个源失败都不影响其它源\n2. 新增播放看门狗：连上但 12 秒没有声音，自动切下一条备用线路\n3. 超时不再把电台判定为失效，避免网络慢时误删可用电台\n4. 订阅源列表显示每个源的电台数与加载耗时",
   "forced": false
 }
