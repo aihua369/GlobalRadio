@@ -2,7 +2,7 @@
  * All paths are relative so the app also works from a GitHub Pages subpath
  * such as https://<user>.github.io/GlobalRadio/
  */
-const CACHE = 'aihua-radio-shell-v30';
+const CACHE = 'aihua-radio-shell-v31';
 const SHELL = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const SHELL = [
   './stations.js',
   './vendor/hls.min.js',
   './vendor/dash.all.min.js',
+  './playlists.json',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -49,6 +50,10 @@ self.addEventListener('fetch', (event) => {
   // The APK and its landing page must be served byte-for-byte from the network.
   // Otherwise an offline fallback could hand the browser index.html as an .apk.
   if (url.pathname.endsWith('.apk') || url.pathname.endsWith('/download.html')) return;
+
+  // Audio is streamed with Range requests; caching partial responses breaks
+  // playback and bloats the shell cache, so let the browser handle it alone.
+  if (url.pathname.indexOf('/audio/') >= 0) return;
 
   // Navigations (including ?tab= shortcuts) always go to the network first.
   if (req.mode === 'navigate') {

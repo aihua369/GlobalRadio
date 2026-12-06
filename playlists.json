@@ -1,0 +1,39 @@
+{
+  "format": "aihua-playlist",
+  "version": 1,
+  "lists": [
+    {
+      "id": "builtin-drive",
+      "name": "长途自驾车载电子",
+      "desc": "CC0 公共领域授权，可自由使用，无需署名",
+      "readonly": true,
+      "songs": [
+        {
+          "title": "Tokyo Sunset",
+          "artist": "HoliznaCC0",
+          "url": "https://aihua369.github.io/GlobalRadio/audio/01-tokyo-sunset.mp3"
+        },
+        {
+          "title": "Warm Fuzz",
+          "artist": "HoliznaCC0",
+          "url": "https://aihua369.github.io/GlobalRadio/audio/02-warm-fuzz.mp3"
+        },
+        {
+          "title": "Wave Maker",
+          "artist": "HoliznaCC0",
+          "url": "https://aihua369.github.io/GlobalRadio/audio/03-wave-maker.mp3"
+        },
+        {
+          "title": "Ocean Breeze",
+          "artist": "HoliznaCC0",
+          "url": "https://aihua369.github.io/GlobalRadio/audio/04-ocean-breeze.mp3"
+        },
+        {
+          "title": "Peaceful Drift",
+          "artist": "HoliznaCC0",
+          "url": "https://aihua369.github.io/GlobalRadio/audio/05-peaceful-drift.mp3"
+        }
+      ]
+    }
+  ]
+}

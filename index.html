@@ -35,6 +35,9 @@
   <symbol id="i-broadcast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></symbol>
   <symbol id="i-email" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><circle cx="7" cy="18" r="2.6"/><circle cx="18" cy="15.5" r="2.6"/><path d="M9.6 18V6.4l11-2.1v11.2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9L17.5 7"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.2 8.8 15.2 4.8 4 16z"/><path d="M14 6.2 17.8 10"/></symbol>
 </svg>
 
 <div id="app">
@@ -79,6 +82,38 @@
         <span class="section-note" id="fav-count">0 个电台</span>
       </div>
       <div class="station-list" id="fav-list"></div>
+    </section>
+
+    <section class="view" id="view-playlists">
+      <div class="search-field">
+        <svg><use href="#i-search"/></svg>
+        <input id="song-search" type="search" inputmode="search" autocomplete="off"
+               placeholder="搜索歌名、歌手" aria-label="搜索歌单">
+        <button class="clear-btn" id="btn-song-clear" type="button" aria-label="清空" hidden>
+          <svg><use href="#i-x"/></svg>
+        </button>
+      </div>
+
+      <div class="pl-block">
+        <div class="section-head">
+          <h2 id="builtin-name">长途自驾车载电子</h2>
+          <span class="section-note" id="builtin-count">0 首</span>
+        </div>
+        <p class="pl-desc" id="builtin-desc">CC0 公共领域授权 · 内置示范，只读</p>
+        <div class="song-list" id="builtin-list"></div>
+      </div>
+
+      <div class="pl-block">
+        <div class="section-head">
+          <h2>我的歌单</h2>
+          <span class="section-note" id="mine-count">0 首</span>
+        </div>
+        <div class="song-list" id="mine-list"></div>
+        <button class="ghost-btn pl-add" id="btn-add-song" type="button">
+          <svg><use href="#i-plus"/></svg> 添加歌曲
+        </button>
+        <p class="setting-hint">歌单只保存在本机，不上传服务器。音频链接由你自己添加，请确认可合法使用，勿添加侵权资源。</p>
+      </div>
     </section>
 
     <section class="view" id="view-settings">
@@ -136,7 +171,7 @@
         <h3>更新</h3>
         <div class="setting-row">
           <div class="setting-label">
-            <strong>当前版本 <span id="app-version">v3.4.0</span></strong>
+            <strong>当前版本 <span id="app-version">v3.5.0</span></strong>
             <small id="update-hint">从服务器检查最新版本</small>
           </div>
           <button class="solid-btn small" id="btn-check-update" type="button">
@@ -158,7 +193,7 @@
       <div class="about-card">
         <div class="about-mark"><img src="./icons/icon-192.png" alt="爱华电台"></div>
         <strong>爱华电台</strong>
-        <span id="about-version">v3.4.0 · 精简编辑版</span>
+        <span id="about-version">v3.5.0 · 歌单版</span>
       </div>
     </section>
 
@@ -179,13 +214,18 @@
   <div class="player-sheet" id="player-sheet" aria-hidden="true">
     <div class="sheet-top">
       <button class="icon-btn" id="sheet-close" type="button" aria-label="收起"><svg><use href="#i-down"/></svg></button>
-      <span>正在收听</span>
+      <span id="sheet-kicker">正在收听</span>
       <span class="sheet-top-space"></span>
     </div>
     <div class="sheet-art-wrap"><div class="art art-xl" id="sheet-art"></div></div>
     <div class="sheet-meta">
       <h2 id="sheet-title">爱华电台</h2>
       <p id="sheet-sub">选择一台电台开始收听</p>
+    </div>
+    <div class="lyric-box" id="lyric-box" hidden></div>
+    <div class="song-progress" id="song-progress" hidden>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+      <div class="song-time"><span id="time-now">0:00</span><span id="time-total">0:00</span></div>
     </div>
     <p class="buffer-state" id="buffer-state">准备就绪</p>
     <div class="transport">
@@ -210,7 +250,7 @@
   <nav class="tab-bar" id="tab-bar">
     <button class="tab is-active" data-tab="stations" type="button"><svg><use href="#i-broadcast"/></svg><span>电台</span></button>
     <button class="tab" data-tab="favorites" type="button"><svg><use href="#i-heart"/></svg><span>收藏</span></button>
-    <button class="tab" data-tab="settings" type="button"><svg><use href="#i-settings"/></svg><span>设置</span></button>
+    <button class="tab" data-tab="playlists" type="button"><svg><use href="#i-music"/></svg><span>歌单</span></button>
   </nav>
 
   <div class="import-sheet" id="import-sheet" aria-hidden="true">
@@ -305,6 +345,26 @@
       <div class="message-foot">
         <button class="ghost-btn" id="btn-export-copy" type="button">复制全部</button>
         <button class="solid-btn" id="btn-export-done" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="import-sheet" id="song-sheet" aria-hidden="true">
+    <div class="import-panel">
+      <div class="import-grab"></div>
+      <div class="import-head"><strong id="song-sheet-title">添加歌曲</strong><button id="btn-song-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+      <label class="field-label" for="song-title">歌名</label>
+      <input class="field-input" id="song-title" type="text" maxlength="60" autocomplete="off" placeholder="必填">
+      <label class="field-label" for="song-artist">歌手</label>
+      <input class="field-input" id="song-artist" type="text" maxlength="40" autocomplete="off" placeholder="选填">
+      <label class="field-label" for="song-url">音频链接</label>
+      <input class="field-input" id="song-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…  mp3 / m4a / aac / m3u8">
+      <label class="field-label" for="song-lrc">歌词链接</label>
+      <input class="field-input" id="song-lrc" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="选填，.lrc 文件地址">
+      <p class="setting-hint" id="song-hint">只保存链接，不下载音频文件；链接失效时会提示无法播放。</p>
+      <div class="message-foot">
+        <button class="ghost-btn" id="btn-song-cancel" type="button">取消</button>
+        <button class="solid-btn" id="btn-song-save" type="button">保存</button>
       </div>
     </div>
   </div>
