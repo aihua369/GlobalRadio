@@ -154,7 +154,7 @@
    * window.GlobalRadioUpdate(). The PWA itself updates through the service
    * worker, so this block stays dormant in a browser. */
 
-  const APP_VERSION = '3.3.0';
+  const APP_VERSION = '3.4.0';
   const SKIP_UPDATE_KEY = 'gr_skip_update';
   const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
   const updateState = { info: null, phase: 'idle', busy: false, auto: false };
@@ -343,6 +343,9 @@
     return {
       uuid: (custom ? 'c:' : 'b:') + clean,
       name: String(name || '未命名电台').trim().slice(0, 60),
+      // name as delivered by the source; local renames never touch this, so it
+      // stays a stable key even after the user renames the station.
+      srcName: String(name || '未命名电台').trim().slice(0, 60),
       url: clean,
       lines: lines.slice(0, 6),
       kind: detectKind(clean),
@@ -425,15 +428,46 @@
 
   let BUILTIN = SNAPSHOT.slice();
 
-  /* The user's own layer on top of every source: local rename, custom lines,
-   * local removal and manual ordering all funnel through here. */
+  /* ── The user's own layer on top of every source ────────── */
+
+  /* uuid is built from the stream URL, so a feed that rotates its URL would
+   * orphan a rename. Everything user-owned is therefore also indexed by the
+   * original source name, which survives a URL change. */
+  let editByName = null;
+
+  function editIndexDirty() { editByName = null; }
+
+  function normName(v) {
+    return String(v || '').replace(/\s+/g, '').toLowerCase();
+  }
+
+  function editFor(s) {
+    const direct = state.edits[s.uuid];
+    if (direct) return direct;
+    if (!editByName) {
+      editByName = {};
+      Object.keys(state.edits).forEach(function (k) {
+        const e = state.edits[k];
+        if (!e) return;
+        const key = normName(e.orig);
+        if (key && !editByName[key]) editByName[key] = e;
+      });
+    }
+    const key = normName(s.srcName || s.name);
+    return key ? (editByName[key] || null) : null;
+  }
+
   function applyUserLayer(list) {
     const out = [];
     const seen = {};
+    let backfilled = false;
     list.forEach(function (s) {
       if (state.hidden[s.uuid]) return;
-      const e = state.edits[s.uuid];
+      const e = editFor(s);
       if (e) {
+        // Records written by older builds carry no `orig`; fill it in now so a
+        // later stream-URL rotation can still resolve them.
+        if (!e.orig) { e.orig = s.srcName || s.name; backfilled = true; editIndexDirty(); }
         if (e.name) s.name = String(e.name).slice(0, 40);
         const lines = (e.lines || []).filter(Boolean);
         if (lines.length) {
@@ -450,14 +484,23 @@
       if (!s.valid && !state.showDead) return;
       out.push(s);
     });
+    if (backfilled) save(EDITS_KEY, state.edits);
     if (!state.order.length) return out;
     const pos = {};
-    state.order.forEach(function (u, i) { pos[u] = i; });
-    return out.sort(function (a, b) {
-      const pa = pos[a.uuid];
-      const pb = pos[b.uuid];
-      return (pa === undefined ? 1e9 : pa) - (pb === undefined ? 1e9 : pb);
+    const posByName = {};
+    state.order.forEach(function (u, i) {
+      pos[u] = i;
+      const e = state.edits[u];
+      const key = e && e.orig ? normName(e.orig) : '';
+      if (key && posByName[key] === undefined) posByName[key] = i;
     });
+    const rank = function (s) {
+      if (pos[s.uuid] !== undefined) return pos[s.uuid];
+      const key = normName(s.srcName || s.name);
+      if (key && posByName[key] !== undefined) return posByName[key];
+      return 1e9;
+    };
+    return out.sort(function (a, b) { return rank(a) - rank(b); });
   }
 
   function poolStations() {
@@ -989,8 +1032,6 @@
     if (!s) return;
     editing = s;
     $('#edit-name').value = s.name;
-    const lines = (s.lines && s.lines.length) ? s.lines : [s.url];
-    $('#edit-lines').value = lines.join('\n');
     const sheet = $('#edit-sheet');
     sheet.classList.add('is-open');
     sheet.setAttribute('aria-hidden', 'false');
@@ -1008,44 +1049,25 @@
     if (!s) return;
     const name = $('#edit-name').value.trim().slice(0, 40);
     if (!name) { toast('名称不能为空'); return; }
-    const lines = $('#edit-lines').value.split(/\r?\n/)
-      .map(function (x) { return x.trim(); })
-      .filter(function (x) { return isHttpUrl(x); })
-      .slice(0, 6);
-    if (!lines.length) { toast('至少要有一条 http(s) 线路'); return; }
-    state.edits[s.uuid] = { name: name, lines: lines };
+    // Keep the source name alongside the override: a feed that rotates its
+    // stream URL would otherwise orphan this record (uuid is URL-based).
+    const prev = state.edits[s.uuid] || {};
+    state.edits[s.uuid] = {
+      name: name,
+      orig: prev.orig || s.srcName || s.name,
+      lines: (prev.lines || []).slice(0, 6)
+    };
+    if (!state.edits[s.uuid].lines.length) delete state.edits[s.uuid].lines;
+    editIndexDirty();
     save(EDITS_KEY, state.edits);
     s.name = name;
-    s.lines = lines;
-    s.url = lines[0];
-    s.kind = detectKind(s.url);
-    s.hls = s.kind === 'hls' ? 1 : 0;
     if (state.current && state.current.uuid === s.uuid) {
       state.current.name = name;
-      state.current.lines = lines;
     }
     closeEdit();
     renderGroups();
     refreshLists();
     toast('已保存');
-  }
-
-  function deleteEditing() {
-    const s = editing;
-    if (!s) return;
-    state.hidden[s.uuid] = true;
-    state.favorites = state.favorites.filter(function (f) { return f.uuid !== s.uuid; });
-    save(HIDDEN_KEY, state.hidden);
-    save('gr_favorites', state.favorites);
-    if (state.current && state.current.uuid === s.uuid) {
-      pause();
-      state.current = null;
-      renderPlayState();
-    }
-    closeEdit();
-    refreshLists();
-    renderGroups();
-    toast('已删除，设置里可以恢复');
   }
 
   /** 'top' pins the station, 'up' swaps it with the previous one. */
@@ -1066,6 +1088,15 @@
       if (i === 0) { toast('已经在最前面了'); return; }
       state.order.splice(i, 1);
       state.order.splice(i - 1, 0, s.uuid);
+    }
+    // Record the source name so this position can be re-found even if the
+    // feed later rotates the stream URL (uuid is URL-based).
+    const rec = state.edits[s.uuid] || {};
+    if (!rec.orig) {
+      rec.orig = s.srcName || s.name;
+      state.edits[s.uuid] = rec;
+      editIndexDirty();
+      save(EDITS_KEY, state.edits);
     }
     save(ORDER_KEY, state.order);
     refreshLists();
@@ -1196,12 +1227,6 @@
     }
   }
 
-  function sourceLabel() {
-    const names = { clean: '清洗列表', remote: '在线列表', cache: '本地缓存', snapshot: '预置列表', fallback: '应急列表' };
-    const time = state.sourceTime ? ' · ' + state.sourceTime : '';
-    return '来源：' + (names[state.source] || '列表') + time + ' · 每站最多 6 条线路自动切换 · 第三方聚合，不保证所有电台稳定可用';
-  }
-
   function renderGroups() {
     const el = $('#group-tabs');
     if (!el) return;
@@ -1232,8 +1257,6 @@
       btn.disabled = on;
       btn.classList.toggle('is-loading', on);
     }
-    const note = $('#source-note');
-    if (note) note.textContent = on ? '正在获取最新列表…' : sourceLabel();
   }
 
   async function fetchWithTimeout(url) {
@@ -1443,8 +1466,6 @@
     const list = filteredStations();
     $('#station-title').textContent = state.group === '全部' ? '全部电台' : state.group;
     $('#station-count').textContent = list.length + ' 个电台';
-    const note = $('#source-note');
-    if (note && !state.loading) note.textContent = sourceLabel();
     renderList($('#station-list'), list, 'stations', '没有找到电台', '换个关键词试试');
   }
 
@@ -2129,7 +2150,6 @@
     });
 
     $('#btn-edit-save').addEventListener('click', saveEdit);
-    $('#btn-edit-del').addEventListener('click', deleteEditing);
     $('#btn-edit-top').addEventListener('click', function () { moveEditing('top'); });
     $('#btn-edit-up').addEventListener('click', function () { moveEditing('up'); });
     $('#btn-edit-close').addEventListener('click', closeEdit);

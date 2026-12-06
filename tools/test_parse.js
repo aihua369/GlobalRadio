@@ -133,12 +133,15 @@ cases.forEach(function (c) {
 });
 
 /* ── second group: the user layer (hide / edit / order / dedupe) ── */
-const layerNames = names.concat(['applyUserLayer']);
+const layerNames = names.concat(['normName', 'editIndexDirty', 'editFor', 'applyUserLayer']);
 const layerCode = layerNames.map(extract).join('\n\n');
 const lctx = { console, URL };
 vm.createContext(lctx);
 vm.runInContext(
-  'var state = { hidden: {}, edits: {}, order: [], showDead: false };' + layerCode, lctx);
+  'var state = { hidden: {}, edits: {}, order: [], showDead: false };' +
+  'var editByName = null;' +
+  'var EDITS_KEY = "edits";' +
+  'function save() {}' + layerCode, lctx);
 const applyUserLayer = lctx.applyUserLayer;
 const S = lctx.state;
 
@@ -150,6 +153,8 @@ function st(uuid, name, url, extra) {
 }
 function reset() {
   S.hidden = {}; S.edits = {}; S.order = []; S.showDead = false;
+  // drop the name-keyed cache so the next run re-reads state.edits
+  if (typeof lctx.editIndexDirty === 'function') lctx.editIndexDirty();
 }
 function t(label, got, want) {
   const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -189,6 +194,37 @@ t('manual order respected',
 reset();
 t('duplicate url collapses',
   applyUserLayer([st('b:u1', 'A', 'u1'), st('s:u1', 'A-copy', 'u1')]).length, 1);
+
+/* ── third group: user records survive a stream-URL rotation ── */
+/* uuid is URL-based, so a feed swapping its URL must still find the rename
+ * through the recorded source name — otherwise every update wipes user edits. */
+
+reset();
+S.edits = { 'b:http://old/1.m3u8': { name: '我的名字', orig: '陕西新闻广播' } };
+t('rename survives a stream-url rotation',
+  applyUserLayer([st('b:http://new/9.m3u8', '陕西新闻广播', 'http://new/9.m3u8',
+    { srcName: '陕西新闻广播' })])[0].name,
+  '我的名字');
+
+reset();
+S.edits = { 'b:http://old/1.m3u8': { orig: 'B台' } };
+S.order = ['b:http://old/1.m3u8', 'b:x1'];
+t('order survives a stream-url rotation',
+  applyUserLayer([
+    st('b:x1', 'A台', 'x1', { srcName: 'A台' }),
+    st('b:http://new/2.m3u8', 'B台', 'http://new/2.m3u8', { srcName: 'B台' })
+  ]).map(function (s) { return s.name; }),
+  ['B台', 'A台']);
+
+reset();
+S.edits = { 'b:u1': { name: '老记录' } };   // written by a build without `orig`
+applyUserLayer([st('b:u1', 'A', 'u1', { srcName: 'A' })]);
+t('legacy record gets orig backfilled', S.edits['b:u1'].orig, 'A');
+
+reset();
+S.edits = { 'b:u9': { name: '别人', orig: 'A' } };
+t('name fallback does not leak to a different station',
+  applyUserLayer([st('b:u2', 'B', 'u2', { srcName: 'B' })])[0].name, 'B');
 
 console.log('\n' + (cases.length - bad) + '/' + cases.length + ' passed');
 process.exit(bad ? 1 : 0);

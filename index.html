@@ -44,7 +44,6 @@
       <div class="brand-mark"><img src="./icons/icon-192.png" alt="爱华电台"></div>
       <div class="brand-text">
         <h1>爱华电台</h1>
-        <p>全球电台，随时收听</p>
       </div>
     </div>
     <button class="icon-btn header-btn" id="btn-settings" aria-label="设置">
@@ -71,7 +70,6 @@
         <h2 id="station-title">全部电台</h2>
         <span class="section-note" id="station-count">0 个电台</span>
       </div>
-      <p class="source-note" id="source-note">来源：预置列表</p>
       <div class="station-list" id="station-list"></div>
     </section>
 
@@ -138,7 +136,7 @@
         <h3>更新</h3>
         <div class="setting-row">
           <div class="setting-label">
-            <strong>当前版本 <span id="app-version">v3.3.0</span></strong>
+            <strong>当前版本 <span id="app-version">v3.4.0</span></strong>
             <small id="update-hint">从服务器检查最新版本</small>
           </div>
           <button class="solid-btn small" id="btn-check-update" type="button">
@@ -160,7 +158,7 @@
       <div class="about-card">
         <div class="about-mark"><img src="./icons/icon-192.png" alt="爱华电台"></div>
         <strong>爱华电台</strong>
-        <span id="about-version">v3.3.0 · 多源并发版</span>
+        <span id="about-version">v3.4.0 · 精简编辑版</span>
       </div>
     </section>
 
@@ -285,12 +283,10 @@
       <div class="import-head"><strong>编辑电台</strong><button id="btn-edit-close" type="button" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
       <label class="field-label" for="edit-name">电台名称</label>
       <input class="field-input" id="edit-name" type="text" maxlength="40" autocomplete="off">
-      <label class="field-label" for="edit-lines">播放线路（每行一条，第一条优先）</label>
-      <textarea class="field-input field-area" id="edit-lines" rows="4" spellcheck="false" autocapitalize="off"></textarea>
+      <p class="setting-hint">改名只保存在本机，刷新列表或换源都不会被覆盖。播放地址在订阅源里统一维护，这里不再显示。</p>
       <div class="edit-ops">
         <button class="ghost-btn" id="btn-edit-top" type="button">置顶</button>
         <button class="ghost-btn" id="btn-edit-up" type="button">上移</button>
-        <button class="ghost-btn danger" id="btn-edit-del" type="button">删除电台</button>
       </div>
       <div class="message-foot">
         <button class="ghost-btn" id="btn-edit-cancel" type="button">取消</button>
