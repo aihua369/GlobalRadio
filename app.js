@@ -176,7 +176,7 @@
    * window.GlobalRadioUpdate(). The PWA itself updates through the service
    * worker, so this block stays dormant in a browser. */
 
-  const APP_VERSION = '3.6.1';
+  const APP_VERSION = '3.7.0';
   const SKIP_UPDATE_KEY = 'gr_skip_update';
   const nativeUpdate = !!(nativeBridge && typeof nativeBridge.checkUpdate === 'function');
   const updateState = { info: null, phase: 'idle', busy: false, auto: false };
@@ -653,6 +653,19 @@
     else if (json && Array.isArray(json.radio)) arr = json.radio;         // FmRadio style
     else if (json && Array.isArray(json.stations)) arr = json.stations;   // our clean list
     else if (json && Array.isArray(json.data)) arr = json.data;           // cooltv style
+    else if (json && Array.isArray(json.countries)) {
+      // verified-radio-streams: one bucket per country, stations nested inside.
+      arr = [];
+      json.countries.forEach(function (c) {
+        const sts = (c && c.stations) || [];
+        sts.forEach(function (st) {
+          if (!st || typeof st !== 'object') return;
+          const row = Object.assign({}, st);
+          if (!row.country) row.country = (c && c.country) || '';
+          arr.push(row);
+        });
+      });
+    }
     if (!arr) return [];
     const out = [];
     arr.forEach(function (item) {
@@ -660,7 +673,11 @@
         if (!item || typeof item !== 'object') return;
         const name = String(item.name || item.title || '').trim();
         if (!name) return;
-        const raw = item.urls || item.url || item.stream_url || item.src || '';
+        // Directory formats separate the audio from the landing page: in
+        // verified-radio-streams `url` is the homepage and `stream` is the
+        // audio, radio-browser uses `url_resolved`. Explicit stream fields win.
+        const raw = item.urls || item.url_resolved || item.stream || item.stream_url ||
+          item.streamUrl || item.url || item.src || '';
         const parts = Array.isArray(raw) ? raw : String(raw).split(';');
         const lines = [];
         parts.forEach(function (u) {
@@ -668,7 +685,13 @@
           if (v && lines.indexOf(v) < 0 && lines.length < 6) lines.push(v);
         });
         if (!lines.length) return;
-        const group = String(item.group || item.region || item.location || item.desc || '').trim();
+        // radio-browser puts the country in `country` and tags in an array;
+        // verified-radio-streams uses `genre`. First non-empty one becomes the group.
+        const group = [item.group, item.region, item.location, item.country,
+          item.genre, item.tags, item.desc].map(function (v) {
+          return Array.isArray(v) ? v.filter(Boolean).join(' / ')
+            : String(v == null ? '' : v).trim();
+        }).filter(Boolean)[0] || '';
         out.push({ name: name, url: lines[0], lines: lines.slice(1), group: group || '我的订阅' });
       } catch (e) { /* skip one bad entry */ }
     });
@@ -703,6 +726,48 @@
   }
 
   function saveSources() { save(SOURCES_KEY, state.sources); }
+
+  /* ── built-in sources (v3.7.0) ────────────────────────────
+   * builtin_sources.js ships with the app, so these catalogs are part of the
+   * installation rather than something typed in by hand. The seed is
+   * idempotent: it runs once per signature, never touches a source the user
+   * already has (matched by url) and never resurrects one they deleted, until
+   * the shipped list itself changes. */
+  const BUILTIN_SOURCES = (window.AIHUA_SOURCES || []).filter(function (s) {
+    return s && s.id && s.url && isHttpUrl(s.url);
+  });
+  const BUILTIN_SEED_KEY = 'gr_builtin_src_v1';
+
+  function builtinSignature() {
+    return BUILTIN_SOURCES.map(function (s) {
+      return s.id + '|' + s.url + '|' + (s.enabled ? 1 : 0);
+    }).join(';');
+  }
+
+  function seedBuiltinSources() {
+    if (!BUILTIN_SOURCES.length) return 0;
+    const sig = builtinSignature();
+    if (load(BUILTIN_SEED_KEY, '') === sig) return 0;
+    const have = {};
+    state.sources.forEach(function (s) { have[s.url] = true; });
+    let added = 0;
+    BUILTIN_SOURCES.forEach(function (s) {
+      if (have[s.url]) return;
+      state.sources.push({
+        id: 'blt-' + s.id,
+        name: s.name || hostOf(s.url),
+        url: s.url,
+        enabled: !!s.enabled,
+        count: 0,
+        error: '',
+        builtin: true
+      });
+      added += 1;
+    });
+    save(BUILTIN_SEED_KEY, sig);
+    if (added) saveSources();
+    return added;
+  }
 
   /* ── AES-GCM payload encryption (v3.2.2) ──────────────────
    * The exported list is encrypted with a key derived from the export
@@ -915,7 +980,8 @@
         '<div class="custom-info">' +
           '<strong>' + esc(s.name) + '</strong>' +
           '<small' + (s.enabled && !s.error && !s.locked ? '' : ' class="is-off"') + '>' + status + '</small>' +
-        '</div>' + action +
+        '</div>' +
+        (s.builtin ? '<span class="kind-tag">内置</span>' : '') + action +
         '<button class="ghost-btn small" data-src-action="remove" type="button">删除</button>' +
       '</div>';
     }).join('');
@@ -1473,9 +1539,25 @@
     return '<div class="empty"><svg><use href="#i-broadcast"/></svg><strong>' + esc(title) + '</strong><p>' + esc(text) + '</p></div>';
   }
 
+  /** Rows painted per batch. Subscription catalogs can hold thousands of
+   *  stations; painting them all at once costs ~120k DOM nodes and makes the
+   *  list scroll badly on a phone, so the list grows on demand. */
+  const LIST_PAGE = 120;
+
+  function paintList(el, list, source, upto) {
+    const shown = Math.min(list.length, upto);
+    const html = [];
+    for (let i = 0; i < shown; i++) html.push(stationCard(list[i], i, source));
+    if (shown < list.length) {
+      html.push('<button class="ghost-btn list-more" type="button" data-more="1">显示更多（还有 ' +
+        (list.length - shown) + ' 个）</button>');
+    }
+    el.innerHTML = html.join('');
+  }
+
   function renderList(el, list, source, emptyTitle, emptyText) {
     if (!list.length) { el.innerHTML = emptyHtml(emptyTitle, emptyText); return; }
-    el.innerHTML = list.map(function (s, i) { return stationCard(s, i, source); }).join('');
+    paintList(el, list, source, LIST_PAGE);
   }
 
   function filteredStations() {
@@ -2354,6 +2436,15 @@
 
   function bindList(el, source) {
     el.addEventListener('click', function (event) {
+      // "Show more" grows the rendered prefix; indexes stay aligned with
+      // listFor(), so playing by data-index keeps working.
+      const more = event.target.closest('[data-more]');
+      if (more) {
+        const list = listFor(source);
+        const shown = el.querySelectorAll('.station').length;
+        paintList(el, list, source, shown + LIST_PAGE);
+        return;
+      }
       // A long press opens the editor; do not also start playback.
       if (Date.now() - lastLongPress < 700) return;
       const card = event.target.closest('.station');
@@ -2776,6 +2867,7 @@
     state.sources = load(SOURCES_KEY, []);
     if (!Array.isArray(state.sources)) state.sources = [];
     state.sources = state.sources.filter(function (s) { return s && s.url; });
+    seedBuiltinSources();
     state.edits = load(EDITS_KEY, {});
     if (!state.edits || typeof state.edits !== 'object') state.edits = {};
     state.hidden = load(HIDDEN_KEY, {});

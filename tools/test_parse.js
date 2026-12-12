@@ -120,6 +120,18 @@ const multi = parseJsonStations({ stations: [{ name: 'A', urls: ['https://x/1.m3
 const multiOk = multi.length === 1 && multi[0].lines.length === 1 && multi[0].lines[0] === 'https://x/2.m3u8';
 cases.push({ label: 'fallback lines kept', ok: multiOk, got: multi[0] });
 
+// verified-radio-streams / radio-browser (built-in sources, v3.7.0)
+check('verified-radio-streams {stations:[{name,stream,genre}]}',
+  parseAnySource('{"stations":[{"id":"x1","name":"BBC Radio 1","stream":"https://y/b1.mp3","genre":"pop","codec":"MP3"}]}'),
+  'BBC Radio 1', 'https://y/b1.mp3');
+check('radio-browser [{name,url_resolved,tags:[...]}]',
+  parseAnySource('[{"name":"KEXP","url":"https://y/kexp.mp3","url_resolved":"https://y/kexp-96.mp3","tags":["indie","rock"]}]'),
+  'KEXP', 'https://y/kexp-96.mp3');
+const rbGroup = parseJsonStations([{ name: 'RNE', url: 'https://y/rne.mp3', country: 'Spain', tags: ['news'] }]);
+cases.push({ label: 'radio-browser groups by country', ok: rbGroup[0] && rbGroup[0].group === 'Spain', got: rbGroup[0] && rbGroup[0].group });
+const yml = parseJsonStations({ stations: [{ name: 'A', stream: 'https://y/a.m3u8' }] });
+cases.push({ label: 'stream-only entry kept', ok: yml.length === 1 && yml[0].url === 'https://y/a.m3u8', got: yml });
+
 // junk must not throw
 let junkOk = true;
 try { parseAnySource('not json at all'); parseAnySource(''); parseAnySource('{}'); }

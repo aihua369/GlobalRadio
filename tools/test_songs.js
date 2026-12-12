@@ -173,7 +173,25 @@ const shellMissing = shellFiles.filter(function (rel) {
 });
 eq('sw.js shell files all exist', shellMissing, []);
 
+/* ── built-in subscription sources (v3.7.0) ── */
+const bsrcPath = path.join(root, 'builtin_sources.js');
+ok('builtin_sources.js exists', fs.existsSync(bsrcPath));
+const bctx = { window: {} };
+vm.createContext(bctx);
+vm.runInContext(fs.readFileSync(bsrcPath, 'utf8'), bctx);
+const BSRC = bctx.window.AIHUA_SOURCES || [];
+eq('builtin_sources: six entries', BSRC.length, 6);
+const bIds = BSRC.map(function (s) { return s.id; });
+eq('builtin_sources: ids unique', new Set(bIds).size, bIds.length);
+eq('builtin_sources: every url is http(s)', BSRC.filter(function (s) { return !/^https?:\/\//.test(s.url || ''); }), []);
+eq('builtin_sources: every entry named', BSRC.filter(function (s) { return !String(s.name || '').trim(); }), []);
+const enabledNow = BSRC.filter(function (s) { return s.enabled; }).map(function (s) { return s.id; });
+eq('builtin_sources: only two enabled by default', enabledNow, ['verified-global', 'radiobrowser-china']);
+ok('index.html loads builtin_sources.js before app.js',
+  html.indexOf('builtin_sources.js') > 0 && html.indexOf('builtin_sources.js') < html.indexOf('./app.js'));
+
 /* ── release metadata must agree everywhere ── */
+
 const manifestXml = fs.readFileSync(path.join(root, 'android-shell', 'AndroidManifest.xml'), 'utf8');
 const vj = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
 const appVer = (src.match(/const APP_VERSION = '([\d.]+)'/) || [])[1];

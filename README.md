@@ -1,7 +1,15 @@
-# 爱华电台 · 在线列表版 v3.6.1
+# 爱华电台 · 在线列表版 v3.7.0
 
 一个**手机优先**的网络收音机 App。电台列表来自每日自动清洗的可播 HLS 源（496 个台 / 30+ 个分组），带本地缓存和央广应急兜底，断网也能开；可以装到手机主屏幕，也可以直接安装 Android APK。无需后端、无需申请 API Key。
 
+> **v3.7.0 更新（内置订阅源）**：
+> 1. **内置 6 个订阅源**：`builtin_sources.js` 随包发布，来源为 `worldradio.json`（世界之声·全球电台订阅）。首次启动写入订阅源列表，之后可停用 / 删除，与手动添加的源完全同权。
+> 2. **默认只开 2 个**：「全球已验证目录」（verified-radio-streams，CC0，7707 台）与「Radio Browser 中国」（998 台）；美 / 英 / 日 / 全球新闻默认关闭，设置里一键启用。
+> 3. **解析器扩展**：支持 `countries → stations` 国家嵌套、`stream`（音频流）与 `url`（官网）分离、`url_resolved`、数组型 `tags`，并按国家分组。
+> 4. **列表分批渲染**：一次画 120 行 + 「显示更多」，实测 8593 台时首屏 DOM 从 12 万节点降到 1681，搜索 26 ms、翻页 17 ms。
+>
+> > 关于可达性：2026-12-12 实测本机 `curl` 访问 `raw.githubusercontent.com` 与 `de1.api.radio-browser.info` 均超时，但浏览器内 `fetch` 均返回 200（前者 3.3 MB / 7707 台，后者 998 台 / 15.8 s）。所以内置源默认开启，加载失败只在订阅源行标红，不阻塞启动。
+>
 > **v3.6.1 更新（设置页顺序）**：
 > 1. **赞助作者上移**：「支持 → 赞助作者」从设置页底部移到「主题」正下方，第二个分组，一眼能看到。
 > 2. **检查更新移到最末**：顺序变为 外观 → 支持 → 订阅源 → 播放源检测 → 联系 → 更新。
@@ -103,13 +111,13 @@
 
 **推荐：GitHub Releases**
 
-打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.6.1>，在 **Assets** 区点 `GlobalRadio-v3.6.1.apk`。直链：
+打开 <https://github.com/aihua369/GlobalRadio/releases/tag/v3.7.0>，在 **Assets** 区点 `GlobalRadio-v3.7.0.apk`。直链：
 
-<https://github.com/aihua369/GlobalRadio/releases/download/v3.6.1/GlobalRadio-v3.6.1.apk>
+<https://github.com/aihua369/GlobalRadio/releases/download/v3.7.0/GlobalRadio-v3.7.0.apk>
 
 **备用：GitHub Pages 下载页**
 
-手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.6.1.apk>。
+手机浏览器打开 <https://aihua369.github.io/GlobalRadio/download.html> 点按钮下载；也可以直接访问 <https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.7.0.apk>。
 
 - 已通过 v2/v3 签名校验，Android 7.0（API 24）及以上可直接安装
 - 首次安装请在系统提示里允许「安装未知来源应用」

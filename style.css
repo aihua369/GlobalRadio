@@ -120,6 +120,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .feedback-mail code { flex: 1; min-width: 180px; font-size: 12px; color: var(--text); word-break: break-all; }
 .ghost-btn { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 12px; font-family: inherit; cursor: pointer; }
 .ghost-btn.small { padding: 6px 10px; flex: none; }
+.list-more { display: block; width: 100%; margin: 10px 0 4px; padding: 12px; color: var(--muted); }
 .text-link { color: var(--accent); font-size: 12px; text-decoration: none; }
 .text-link:hover { text-decoration: underline; }
 

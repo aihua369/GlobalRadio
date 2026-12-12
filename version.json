@@ -1,9 +1,9 @@
 {
-  "versionCode": 31,
-  "versionName": "3.6.1",
-  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.6.1.apk",
-  "size": 1374026,
+  "versionCode": 32,
+  "versionName": "3.7.0",
+  "apkUrl": "https://aihua369.github.io/GlobalRadio/apk/GlobalRadio-v3.7.0.apk",
+  "size": 1378193,
   "minSdk": 24,
-  "notes": "1. 设置页顺序调整：赞助作者上移到「主题」下方，检查更新移到最后\n2. 设置页顺序：外观 → 支持 → 订阅源 → 播放源检测 → 联系 → 更新\n3. 赞助作者点击用系统浏览器打开爱发电主页（设置 → 支持）\n4. 意见反馈只保留邮箱，已移除微信二维码",
+  "notes": "1. 内置 6 个订阅源（来自 worldradio.json）：全球已验证目录 + Radio Browser 中国默认启用，美/英/日/全球新闻默认关闭可一键开启\n2. 解析器兼容 verified-radio-streams 的 countries→stations 嵌套与 stream 字段、radio-browser 的 url_resolved 字段\n3. 电台列表改为分批渲染（每次 120 行），数千个电台也不卡；可点「显示更多」继续加载\n4. 订阅源列表给内置源加「内置」标记，可随时停用或删除\n5. 搜索、收藏、上下首对全部电台依然有效（只影响一次画多少行）",
   "forced": false
 }
